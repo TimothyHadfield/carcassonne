@@ -393,7 +393,7 @@
     const st = E.newGame(g.st.opts), race = [st.scores.slice()], log = [];
     for (let i = 0; i < k; i++) {
       const p = st.turn;
-      E.applyMut(st, g.acts[i]);
+      E.applyMut(st, { type: 'place', ...g.acts[i] });   // the list keeps only the numbers
       race.push(st.scores.slice());
       for (const e of st.last.ev) log.push({ ...e, by: p });
     }
