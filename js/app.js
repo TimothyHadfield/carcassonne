@@ -144,7 +144,7 @@
       if (!g || !g.online) {
         gen++;   // a local computer move still pending must not land in the room
         localBackup = S.game;
-        S.game = { online: true, st: snap.pub, seats: netSeats(snap), lost: [], race: [snap.pub.scores.slice()], log: [] };
+        S.game = { online: true, st: snap.pub, seats: netSeats(snap), vals: [], tiles: snap.pub.moves ? null : snap.seats.map(() => 0), lost: [], race: [snap.pub.scores.slice()], log: [] };
         sel = null; ranked = null; rankedAt = -1; study = null; showBest = null; vs.user = false;
         save();
         if (S.tab !== 'play') setTab('play'); else renderPlay(true);
@@ -161,6 +161,7 @@
         noteAside(prev, g);
         g.race.push(g.st.scores.slice());
         if (g.st.last) for (const e of g.st.last.ev) g.log.push({ ...e, by: g.st.last.p });
+        if (g.tiles && g.st.last && snap.pub.moves === prev.moves + 1) g.tiles[g.st.last.p]++; else g.tiles = null;   // missed a move: the count is not kept
         logFinal(g);
         sel = null; handR = 0; showBest = null;
       }
@@ -180,6 +181,7 @@
     if (S.tab === 'settings') renderSettings();
   }
   function leaveOnline(already) {
+    if (PF() && S.game && S.game.online) { const st = netSnap && netSnap.status; Profile[already && st === 'closed' ? 'cancel' : 'abandon']('online'); }
     if (net && !already) net.leave();
     netSnap = null;
     if (S.game && S.game.online) {
@@ -249,7 +251,7 @@
   }
   // kind: undefined (Settings' seats and rules), 'daily' (today's game vs Hard, standard rules, same bag
   // for everyone) or 'tut' (the guided first game vs Easy, a fixed bag).
-  function newGame(kind) {
+  function newGame(kind, auto) {
     if (S.game && S.game.online) leaveOnline();
     if (S.game && S.game.review) endReview();
     recordQuit(S.game);   // leaving a game after your first tile counts as a loss
@@ -267,7 +269,7 @@
     // Random first player; the guided game keeps you first, the Daily game picks it from its seed.
     o.first = kind === 'tut' ? 0 : kind === 'daily' ? (o.seed >>> 0) % seats.length : Math.floor(Math.random() * seats.length);
     const st = E.newGame(Object.assign({ players: seats.length }, o));
-    S.game = { st, seats, lost: [], race: [st.scores.slice()], log: [], acts: [], gid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), helped: false, moved: false, recorded: false };
+    S.game = { st, seats, lost: [], race: [st.scores.slice()], log: [], acts: [], gid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), helped: false, moved: false, recorded: false, fresh: !auto, vals: [], tiles: seats.map(() => 0) };   // fresh: you asked for it, so it follows the Challenge switch
     if (day) S.game.daily = day;
     if (kind === 'tut') S.game.tut = true;
     sel = null; handR = 0; ranked = null; rankedAt = -1; study = null; showBest = null; vs.user = false;
@@ -340,7 +342,8 @@
     const g = S.game;
     const human = isHumanTurn();
     if (human && vs.focus) { vs.user = false; vs.focus = false; }   // zoomed in to place: back to the whole map
-    if (human && S.set.study) {
+    if (human && g.vals && youCount(g.seats) === 1) g.vals.push(Math.max(0, getRanked()[0].v - valueOf(a)));
+    if (human && studyOn()) {
       const best = getRanked()[0];
       const mine = valueOf(a);
       study = { lost: Math.max(0, best.v - mine), best, mine };
@@ -366,9 +369,10 @@
       if (prev.hands) rec.t = a.t != null ? a.t : prev.cur;
       g.acts.push(rec);
     }
+    if (g.tiles) g.tiles[p]++;
     if (human) {
       g.moved = true;
-      if (S.set.hints || S.set.study) g.helped = true;   // the numbers on the squares (or study mode) are help
+      if (hintsOn() || studyOn()) g.helped = true;   // the numbers on the squares (or study mode) are help
     }
     noteAside(prev, g);
     leader = true;   // this tab moved: it runs the computers now (see the storage listener)
@@ -410,7 +414,7 @@
   // Undo: one person against computers, not in the Daily or the guided game.
   function canUndo() {
     const g = S.game;
-    return !!(hasActs(g) && !g.review && !g.daily && !g.tut && !g.st.over && g.seats.filter((k) => k === 'you').length === 1 && lastMine(g) >= 0);
+    return !!(hasActs(g) && !g.review && !g.daily && !g.tut && !g.st.over && !isChal() && youCount(g.seats) === 1 && lastMine(g) >= 0);
   }
   function undo() {
     if (!canUndo()) return;
@@ -418,7 +422,7 @@
     const r = replayTo(g, k);
     let mineBefore = 0;
     for (let i = 0; i < k; i++) if ((g.acts[i].p != null ? g.acts[i].p : i % g.seats.length) === me) mineBefore++;
-    g.st = r.st; g.race = r.race; g.log = r.log; g.acts = g.acts.slice(0, k); g.lost = g.lost.slice(0, mineBefore);
+    g.st = r.st; g.race = r.race; g.log = r.log; g.acts = g.acts.slice(0, k); g.lost = g.lost.slice(0, mineBefore); if (g.vals) { g.vals = g.vals.slice(0, mineBefore); g.tiles = g.seats.map((_, q) => g.acts.filter((x, i) => (x.p != null ? x.p : i % g.seats.length) === q).length); }
     g.helped = true; g.aside = null; g.loggedFinal = false; g.shown = null; g.cheered = false;
     gen++; leader = true;
     sel = null; handR = 0; ranked = null; rankedAt = -1; study = null; showBest = null; incomingAt = -1; handKey = null; vs.user = false;
@@ -477,6 +481,38 @@
   // study mode or Undo make it "with help" (not rated); the guided first game never counts.
   let pfReady = false;
   const PF = () => (pfReady && self.Profile ? self.Profile : null);
+  // ---- the game log (kit 2.0) follows the table: opens the record, or carries it on after a reload (repeats are ignored)
+  const slotNow = () => (S.game && S.game.online ? 'online' : 'g');
+  const isChal = () => !!(PF() && S.game && !S.game.review && !S.game.tut && Profile.isChallenge(slotNow()));
+  const hintsOn = () => S.set.hints && !isChal();
+  const studyOn = () => S.set.study && !isChal();
+  const youCount = (seats) => seats.filter((k) => k === 'you').length;
+  // Leaving a challenge game says what it costs first (true = it asked; then() runs on yes).
+  function askLeave(then) {
+    const slot = PF() && ['online', 'g'].find((q) => { const o = Profile.openGame(q); return o && o.c; });
+    if (slot) Profile.confirmQuit(slot).then((y) => { if (y) then(); });
+    return !!slot;
+  }
+  function logSync() {
+    const P = PF(), g = S.game;
+    if (!P || !g || g.review) return;
+    try {
+      const st = g.st, n = g.seats.length;
+      if (g.online) {
+        const me = netSnap ? netSnap.mySeat : -1;
+        if (!st.over && me >= 0) P.begin({ slot: 'online', key: netSnap.code, mode: 'online', players: n, seat: CarcProfile.seatOf(st, me), variant: CarcProfile.variant(st.opts), opp: g.seats.filter((k) => k !== 'you' && k !== 'net') });
+        return;
+      }
+      let code = null; try { code = localStorage.getItem('online.carcassonne'); } catch (e) { /* blocked */ }
+      if (!code && !inRoom()) P.settle(false, 'online');
+      const you = youCount(g.seats);
+      if (g.tut || !you) { P.settle(false); return; }
+      if (st.over || g.recorded) return;
+      const opp = g.seats.filter((k) => k !== 'you');
+      P.begin({ key: g.gid || 'old', mode: you > 1 ? 'friends' : 'computer', level: you > 1 ? null : opp.slice().sort((a, b) => ['easy', 'medium', 'hard'].indexOf(b) - ['easy', 'medium', 'hard'].indexOf(a))[0] || null, players: n,
+        seat: you > 1 ? null : CarcProfile.seatOf(st, g.seats.indexOf('you')), variant: CarcProfile.variant(st.opts), opp, daily: !!g.daily, seed: st.opts.seed, challenge: g.fresh && you === 1 ? undefined : false });
+    } catch (e) { /* the stats never stop the game */ }
+  }
   function recordFrom(g, online) {
     const P = PF();
     if (!P || !g || g.recorded || g.tut || g.review) return null;
@@ -487,6 +523,7 @@
     try {
       const r = CarcProfile.result(g, me, { helped: !!g.helped, daily: !!g.daily, online });
       if (g.daily) r.date = g.daily;   // a Daily finished after midnight still belongs to the day it was dealt
+      r.log = Object.assign(CarcProfile.details(g, me), online ? { slot: 'online' } : {}, g.st.over ? {} : { abort: true });
       out = P.recordResult(r);
     } catch (e) { /* the stats never stop the game */ }
     save();
@@ -506,8 +543,8 @@
     if (hasActs(g) || g.daily || g.moved) recordFrom(g, false);
   }
   function recordQuit(g) {
-    if (!g || g.online || g.review || g.st.over || !g.moved || g.tut || g.recorded) return;
-    if (g.seats.filter((k) => k === 'you').length !== 1) return;   // pass and play: no loser
+    if (!g || g.online || g.review || g.st.over || g.tut || g.recorded) return;
+    if (!g.moved || youCount(g.seats) !== 1) { if (PF()) Profile.abandon(); return; }   // nothing played yet, or pass and play: no loser (a challenge game still counts)
     recordFrom(g, false);
   }
   const dailyDone = () => { try { return !!(PF() && Profile.daily.played()); } catch (e) { return false; } };
@@ -685,12 +722,12 @@
         const [x, y] = k.split(',').map(Number);
         const on = sel && sel.x === x && sel.y === y;
         if (on) continue;
-        const top = S.set.hints && hi - best[k] < 0.05;   // the best square(s) get a solid outline
+        const top = hintsOn() && hi - best[k] < 0.05;   // the best square(s) get a solid outline
         s += `<g class="cand${top ? ' top' : ''}" data-x="${x}" data-y="${y}"><rect x="${x * 100 + 5}" y="${y * 100 + 5}" width="90" height="90" rx="8"/>`;
-        if (S.set.hints) s += `<text x="${x * 100 + 50}" y="${y * 100 + 52}" fill="${scaleLabel(best[k], lo, hi)}">${fmt(best[k])}</text>`;
+        if (hintsOn()) s += `<text x="${x * 100 + 50}" y="${y * 100 + 52}" fill="${scaleLabel(best[k], lo, hi)}">${fmt(best[k])}</text>`;
         s += '</g>';
       }
-      if (S.set.hints || S.set.study) for (const [x, y] of deadCells(st)) {
+      if (hintsOn() || studyOn()) for (const [x, y] of deadCells(st)) {
         if (best[x + ',' + y] !== undefined) continue;
         s += `<g class="cand dead"><rect x="${x * 100 + 5}" y="${y * 100 + 5}" width="90" height="90" rx="8"/><path d="M${x * 100 + 38} ${y * 100 + 38} l24 24 m0 -24 l-24 24" stroke="#f08c8c" stroke-width="4" opacity=".7"/></g>`;
       }
@@ -999,7 +1036,7 @@
     const g = S.game, st = g.st;
     if (tour && tutOn()) setTimeout(() => tour && tour.update(), 0);   // the guided game moves on at once, not on the coach's next check
     // (tiles left: the badge on the face-down stack)
-    $('left').textContent = g.online && netSnap && netSnap.code ? `Room ${netSnap.code}` : '';
+    $('left').innerHTML = (isChal() ? Profile.markHTML(slotNow()) : '') + (g.online && netSnap && netSnap.code ? ` Room ${esc(netSnap.code)}` : '');
     const status = $('status'), sub = $('substatus');
     const human = isHumanTurn();
     $('play-btns').hidden = !!g.review;
@@ -1013,7 +1050,8 @@
       return;
     }
     const undoOk = canUndo();
-    $('btn-undo').hidden = !undoOk && !(hasActs(g) && !g.daily && !g.tut && !g.st.over && g.seats.filter((k) => k === 'you').length === 1);
+    $('btn-hint').hidden = isChal();
+    $('btn-undo').hidden = isChal() || !undoOk && !(hasActs(g) && !g.daily && !g.tut && !g.st.over && g.seats.filter((k) => k === 'you').length === 1);
     $('btn-undo').disabled = !undoOk;
     $('btn-rotate').disabled = !human;
     $('btn-hint').disabled = !human;
@@ -1041,11 +1079,11 @@
     if (!sel) {
       status.textContent = multi ? `${seatName(st.turn)}: your turn` : 'Your turn: tap a lit square';
       let h = '';
-      if (study && S.set.study) {
+      if (study && studyOn()) {
         h = study.lost < 0.05 ? `<b class="g">Last move was the best one.</b>` : `Last move gave up <b class="r">${study.lost.toFixed(1)}</b> (best ${fmt(study.best.v)})`;
         const tot = g.lost.reduce((a, b) => a + b, 0);
         h += ` · total <b class="w">${tot.toFixed(1)}</b>`;
-      } else if (S.set.hints && R.length) h = `Best spot ${fmt(R[0].v)} expected points <button class="q" data-help="hints">?</button>`;
+      } else if (hintsOn() && R.length) h = `Best spot ${fmt(R[0].v)} expected points <button class="q" data-help="hints">?</button>`;
       else if (lastEv) h = esc(lastEv);
       sub.innerHTML = extra ? esc(extra) + (h ? ' ' + h : '') : h;
     } else {
@@ -1055,7 +1093,7 @@
       status.textContent = sel.fi >= 0 ? (sel.fig ? (sel.fig === 'b' ? 'Builder' : 'Pig') + ' set. Place it?' : 'Meeple set. Place it?')
         : E.meepleSpots(st, sel.x, sel.y, sel.r).length || fs.b.length || fs.g.length ? 'Tap a circle for a meeple'
         : any ? 'No meeple spot here. Place it?' : 'No meeples left. Place it?';
-      if (S.set.hints) {
+      if (hintsOn()) {
         const v = valueOf(sel);
         sub.innerHTML = `This move <b class="${v >= R[0].v - 0.05 ? 'g' : 'w'}">${fmt(v)}</b> · best ${fmt(R[0].v)} <button class="q" data-help="hints">?</button>`;
       } else sub.textContent = 'Tap the tile again to turn it.';
@@ -1066,12 +1104,12 @@
     const g = S.game, st = g.st;
     const left = E.bagLeft(st);
     let h = '';
-    if (S.set.study && g.lost.length) {
+    if (studyOn() && g.lost.length) {
       const tot = g.lost.reduce((a, b) => a + b, 0);
       h += `<div><h3>Points given up <button class="q" data-help="study">?</button></h3><div style="font-size:22px;font-weight:800">${tot.toFixed(1)} <span class="muted">over ${g.lost.length} moves</span></div></div>`;
     }
     const inGame = T.TYPES.filter((t) => t.set === 'base' || (t.set === 'ic' && st.opts.ic) || (t.set === 'tb' && st.opts.tb) || (t.set === 'river' && st.opts.river && !t.spring));
-    h += `<div><h3>Still in the bag</h3><div class="bag">${inGame.map((t) =>
+    if (!isChal()) h += `<div><h3>Still in the bag</h3><div class="bag">${inGame.map((t) =>
       `<div class="${left[t.idx] ? '' : 'z'}">${RD.tileSVG(t.idx, 0)}<span>${left[t.idx]}</span></div>`).join('')}</div></div>`;
     const recent = g.log.slice(-12).reverse();
     h += `<div><h3>Scoring</h3><ul class="log">${recent.length ? recent.map((e) => `<li>${esc(describe(e))}</li>`).join('') : '<li>Nothing scored yet</li>'}</ul></div>`;
@@ -1079,7 +1117,8 @@
   }
 
   function renderPlay(refit) {
-    if (!S.game) { newGame(); return; }
+    if (!S.game) { newGame(undefined, true); return; }
+    logSync();
     document.body.classList.toggle('finale', ending());
     renderPlayers();
     const own = $('zoom-own');
@@ -1137,6 +1176,7 @@
       <p class="muted" style="margin-top:-4px">Score after each tile; the jump at the end is farms and unfinished features.</p>
       ${lost}
       ${statsLine(g)}
+      ${PF() && !g.online && youCount(S.set.seats) === 1 ? Profile.challengeHTML() : ''}
       <div class="acts"><button class="btn" data-close>Look at board</button>${hasActs(g) ? '<button class="btn" id="btn-replay">Replay</button>' : ''}<button class="btn primary" id="btn-new3">New game</button></div></div>`);
     if (!g.cheered) { g.cheered = true; save(); finalFx(g); }
   }
@@ -1269,7 +1309,7 @@
     if (!rots.length) return;
     if (sel && sel.x === x && sel.y === y) { rotateSel(); return; }
     let r = rots.includes(handR) ? handR : rots[0];
-    if (S.set.hints) { const b = getRanked().find((m) => m.x === x && m.y === y); if (b) r = b.r; }
+    if (hintsOn()) { const b = getRanked().find((m) => m.x === x && m.y === y); if (b) r = b.r; }
     sel = { x, y, r, fi: -1 };
     showBest = null;
     sfx('cardSlide', { pitch: 0.6, vol: 0.6 });   // the tile slid onto the square
@@ -1389,6 +1429,7 @@
         ${seats}
         <div class="set-row"><span class="l">Hints <button class="q" data-help="hints">?</button></span>${sw('hints', s.hints)}</div>
         <div class="set-row"><span class="l">Study mode <button class="q" data-help="study">?</button></span>${sw('study', s.study)}</div>
+        ${PF() && youCount(s.seats) === 1 ? Profile.challengeHTML() : ''}
         <div class="set-row"><span class="muted">Seats and rules start with the next game.</span><button class="btn primary small" id="btn-new">New game</button></div>
         <div class="set-btns">${PF() ? `<button class="btn small pf-open" id="btn-stats">${Profile.avatarSVG(Profile.avatar, 20)}My stats</button><button class="btn small" id="btn-daily">${dailyDone() ? 'Daily ✓' : 'Daily game'}</button>` : ''}${self.COACH && self.CarcTutorial ? '<button class="btn small" id="btn-rules">Rules</button><button class="btn small" id="btn-tut">Guided game</button>' : ''}</div>
       </section>
@@ -1431,6 +1472,7 @@
     }
     return `<section class="card set-sec"><h3>Online <button class="q" data-help="online">?</button></h3>
       <div class="set-row"><span class="l">Your name</span><input class="net-in" id="net-name" maxlength="16" value="${esc(S.set.oname || '')}" placeholder="Name" aria-label="Your name"></div>
+      ${PF() && youCount(S.set.seats) !== 1 ? Profile.challengeHTML() : ''}
       <div class="set-row"><span class="muted">Uses the seats above</span><button class="btn small primary" id="net-create" ${busy}>Create room</button></div>
       <div class="set-row"><input class="net-in code" id="net-code" maxlength="5" placeholder="CODE" aria-label="Room code" autocapitalize="characters" autocomplete="off"><button class="btn small" id="net-join" ${busy}>Join</button></div>
       ${err}</section>`;
@@ -1565,6 +1607,8 @@
       if (b.id === 'btn-daily' && dailyDone()) { openStats('daily'); return; }
       // a game under way (or an online room) isn't thrown away by one stray tap
       const real = S.game && S.game.review ? S.game.real : S.game;
+      const go = () => { if (b.id === 'btn-tut') { startTutorial(); return; } setTab('play'); newGame(b.id === 'btn-daily' ? 'daily' : undefined); };
+      if (askLeave(go)) return;
       const live = real && !real.st.over && (real.st.moves > 0 || real.online);
       if (live && !b.classList.contains('armed')) {
         const was = b.innerHTML;
@@ -1572,8 +1616,7 @@
         setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.innerHTML = was; } }, 4000);
         return;
       }
-      if (b.id === 'btn-tut') { startTutorial(); return; }
-      setTab('play'); newGame(b.id === 'btn-daily' ? 'daily' : undefined); return;
+      go(); return;
     }
     if (b.id === 'btn-new2' || b.id === 'btn-new3') { newGame(); return; }
     if (b.id === 'btn-results') { showFinal(); return; }
@@ -1657,7 +1700,7 @@
       net.start().then((r) => { netBusy = false; if (!r.ok) netErr = r.message; if (S.tab === 'settings') renderSettings(); });
       return;
     }
-    if (b.id === 'net-leave') { netErr = ''; leaveOnline(); return; }
+    if (b.id === 'net-leave') { netErr = ''; const o = PF() && Profile.openGame('online'); if (o && o.c) Profile.confirmQuit('online').then((y) => { if (y) leaveOnline(); }); else leaveOnline(); return; }
     if (b.id === 'btn-reset-table') {
       S.table.drawn = []; S.table.scores = S.table.names.map(() => 0); S.table.log = []; S.table.need = [null, null, null, null];
       save(); setTab('tiles'); return;
@@ -1714,7 +1757,8 @@
       Profile.init({
         game: 'carcassonne', levels: CarcProfile.LEVELS, achievements: CarcProfile.achievements(),
         modes: { help: { name: 'Computers, with help' }, friends: { name: 'Pass the phone' }, online: { name: 'Online' } },
-        daily: { title: 'Daily game', onPlay: () => { Profile.closePanel(); setTab('play'); newGame('daily'); } },
+        log: CarcProfile.LOG,
+        daily: { title: 'Daily game', onPlay: () => { Profile.closePanel(); const go = () => { setTab('play'); newGame('daily'); }; if (!askLeave(go)) go(); } },
         draws: true,
         onChange: (what) => { if (S.tab === 'settings' && (what === 'me' || what === 'import' || what === 'result' || what === 'reset')) renderSettings(); },
       });

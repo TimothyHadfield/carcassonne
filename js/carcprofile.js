@@ -58,6 +58,20 @@
     return { mode, level: mode === 'computer' ? level : null, won: iWon, draw, score: x.score, daily: !!opts.daily, extra: x };
   }
 
-  const api = { LEVELS, achievements, result, extra };
+  // ---- the game log (kit 2.0): names for the Stats tab and one game's own numbers
+  const LOG = { scoreName: 'Points', othersName: 'Best opponent', roundsName: 'Your tiles', note: 'No undo, hints or study mode. Quitting is a loss.',
+    x: { city: { name: 'City points', dp: 1 }, road: { name: 'Road points', dp: 1 }, monks: { name: 'Monastery points', dp: 1 }, farm: { name: 'Farm points', dp: 1 },
+      late: { name: 'Points scored at the end', dp: 1 }, big: { name: 'Best finished city', dp: 1 }, gave: { name: 'Points lost per tile vs Hard', dp: 2 } } };
+  const variant = (o) => ['Base game', o.river ? 'River' : '', o.ic ? 'Inns' : '', o.tb ? 'Traders' : '', +o.hand > 1 ? 'hand of ' + o.hand : '', o.farmers === false ? 'no farmers' : ''].filter(Boolean).slice(o.river || o.ic || o.tb ? 1 : 0).join(', ');
+  const seatOf = (st, me) => { const n = st.scores.length; return st.opts.first == null ? null : (me - st.opts.first + n) % n + 1; };
+  // vals: what each of my tiles gave up against Hard's best spot (expected points)
+  function details(g, me) {
+    const st = g.st, bd = st.bd[me] || {}, log = (g.log || []).filter((e) => e.who && e.who.includes(me)), vals = g.vals || [];
+    return { score: st.scores[me], others: st.scores.filter((_, i) => i !== me), rounds: (g.tiles && g.tiles[me]) || null, players: st.scores.length, seat: seatOf(st, me), variant: variant(st.opts),
+      x: { city: bd.city, road: bd.road, monks: bd.cloister, farm: bd.farm, late: st.final ? st.final.filter((e) => e.who.includes(me)).reduce((a, e) => a + e.pts, 0) : null,
+        big: log.filter((e) => !e.end && e.kind === 'city').reduce((a, e) => Math.max(a, e.pts), 0), gave: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null } };
+  }
+
+  const api = { LEVELS, achievements, result, extra, LOG, variant, seatOf, details };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CarcProfile = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,6 +1,7 @@
 # Carcassonne — progress
 
 ## START HERE
+2026-12-14 (pwa 20): **game log + challenge games** (profile kit 2.0, copied unchanged). `logSync()` in `js/app.js` runs on every `renderPlay()`; names and per-game numbers are `LOG`/`details` in `js/carcprofile.js`. A challenge game has no Undo, Hint, hint numbers, study mode or bag counts. The game the site deals by itself on a first visit and pass-the-phone games are never a challenge. Online challenge games are not checked on live Firebase. Test: `node tests/challenge-ui.mjs <url> <outDir>`.
 Last updated: 2026-10-28 (wave 3: Traders & Builders, hand-of-tiles house rule, Learn videos in the rules sheet, 320 px Settings fix). Read this file, then `CLAUDE.md`, then `docs/rules-check.md` and `docs/ideas.md`. Live: https://timothyhadfield.github.io/carcassonne/
 
 ## Goal right now
