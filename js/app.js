@@ -226,7 +226,7 @@
     hand: 'House rule: everyone holds 2 or 3 tiles instead of drawing one. On your turn pick one of yours (tap it), lay it, and draw one back. Tiles that fit nowhere are swapped for new ones. The game ends when every tile is laid. Not with the River (the river is one stack).',
     small: 'Current rules: a finished 2-tile city is worth 4 like any other city (2 per tile). Before 2004 (first editions) it was only worth 2 (1 per tile, plus 1 per shield).',
     strength: 'Measured by letting the computers play thousands of full games against each other with the same tile bags and seats swapped. The table shows how often the row player wins.',
-    online: 'Create a room and friends type its 5-letter code on their own phone to join. Every "You" seat above becomes a seat for a person; computer seats stay computers. Your phone runs the game and the computers, so keep this page open until the game ends. Free: no account needed.',
+    online: 'Create a room and friends type its 2-digit code (or tap it under Find players) on their own phone to join. Every "You" seat above becomes a seat for a person; computer seats stay computers. Your phone runs the game and the computers, so keep this page open until the game ends. Free: no account needed.',
     tally: 'Pick what was scored, set its size, then tap each player once for every meeple they have on it. Whoever has the most gets the points; ties all score.',
   };
 
@@ -1692,7 +1692,7 @@
     if (b.id === 'net-create') { createRoom(); return; }
     if (b.id === 'net-join') {
       const c = ($('net-code').value || '').trim().toUpperCase();
-      if (c.length !== 5) { netErr = 'Room codes have 5 letters.'; renderSettings(); return; }
+      if (!/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(c)) { netErr = 'Type the room code.'; renderSettings(); return; }
       joinRoom(c); return;
     }
     if (b.id === 'net-start') {
@@ -1802,5 +1802,8 @@
     if (saved && saved.code && getNet()) net.resume();
   }
   if (self.CarcNet) tryResume(); else window.addEventListener('carcnet', tryResume, { once: true });
+  // "Find players": lists waiting rooms; one tap types the code and presses Join.
+  function addFind() { if (self.CarcNet.findPlayers) self.CarcNet.findPlayers({ online: () => getNet(), code: '#net-code', join: '#net-join', create: '#net-create' }); }
+  if (self.CarcNet) addFind(); else window.addEventListener('carcnet', addFind, { once: true });
   self.CarcApp = { get state() { return S; }, get net() { return netSnap; }, get sel() { return sel; }, newGame, submit, pickCell, undo, startReview, reviewTo, endReview, isHumanTurn, replayTo };
 })();
