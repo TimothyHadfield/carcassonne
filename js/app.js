@@ -566,7 +566,7 @@
   // ---------------------------------------------------------------- the guided first game + rules (js/coach.js + js/tutorial.js)
   let tour = null;
   const tutOn = () => !!(S.game && S.game.tut && !S.game.online && !S.game.review);
-  function openRules() { if (self.COACH && self.CarcTutorial) { closeSheet(); hidePop(); COACH.rules(CarcTutorial.rules()); } }
+  function openRules() { if (self.COACH && self.CarcTutorial) { closeSheet(); hidePop(); COACH.rules(Object.assign(CarcTutorial.rules(), { onClose: self.Profile && Profile.backStep(() => COACH.closeRules()) })); } }
   function startTutorial() {
     if (!tour) return;
     if (COACH.closeOffer) COACH.closeOffer();
