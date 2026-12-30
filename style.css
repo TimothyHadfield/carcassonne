@@ -519,3 +519,9 @@ input, select { font: inherit; font-size: 16px; color: var(--text); }
 @media (max-width: 359px) { .set-sec .seg button, .fx-set .seg button { padding: 5px 8px; } .seat { gap: 6px; } }
 /* Small phones with 3-4 players: the name had room for one clipped letter; colour + score instead, as with 5-6 */
 @media (max-width: 359px) { .players:has(.pchip:nth-child(3)) .pchip .nm { display: none; } .players:has(.pchip:nth-child(3)) .pchip .plate { justify-content: space-between; } }
+/* the game's icon at the top left: opens the menu of all games (in the row above the board on a phone, on top of the side menu on a laptop) */
+.hub { position: relative; flex: none; display: block; width: 26px; height: 26px; }
+.hub img { display: block; width: 100%; height: 100%; border-radius: 6px; }
+.hub::after { content: ""; position: absolute; inset: -8px -10px -8px -8px; }
+.hub.rail { display: none; }
+@media (min-width: 900px) { .far .hub { display: none; } .hub.rail { display: block; width: 30px; height: 30px; margin: 0 auto 10px; } }
