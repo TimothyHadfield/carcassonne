@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join, extname, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { enter } from './enter.mjs';
 
 const ROOT = resolve(process.env.SITE_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..'));
 const require = createRequire(import.meta.url);
@@ -101,9 +102,11 @@ async function open({ state, fx, viewport, desktop } = {}) {
   page.on('pageerror', (e) => errors.push(String(e.message)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(URL);
-  await page.waitForSelector('#world');
   await page.waitForTimeout(800);
-  return { ctx, page, errors };
+  const quiet = (await plays(page)) === 0 && (await page.evaluate(() => !self.__ctx));   // before the first tap (Continue on the cards)
+  await enter(page);
+  await page.waitForTimeout(800);
+  return { ctx, page, errors, quiet };
 }
 const plays = (page) => page.evaluate(() => (self.FX && self.FX.stats ? self.FX.stats.plays : -1));
 const names = (page) => page.evaluate(() => self.__log.map((e) => e.n));
@@ -120,9 +123,9 @@ try {
   // ---------------------------------------------------------------- (a) a scripted short game
   const C = cityState();
   {
-    const { ctx, page, errors } = await open({ state: saved(C.st) });
+    const { ctx, page, errors, quiet } = await open({ state: saved(C.st) });
     ok(await page.evaluate(() => !!(self.FX && self.FX.version)), 'fx.js is loaded');
-    ok((await plays(page)) === 0 && (await page.evaluate(() => !self.__ctx)), 'no sound (and no audio context) before the first tap');
+    ok(quiet, 'no sound (and no audio context) before the first tap');
     await firstTap(page);
     await clearLog(page);
     await tapBoard(page, '#world > g');                     // a tile that's already down: illegal
@@ -271,7 +274,7 @@ try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e.message)));
     await page.goto(URL);
-    await page.waitForSelector('#world');
+    await enter(page);
     await page.click('[data-tab="settings"]');
     ok(await page.evaluate(() => !!document.querySelector('#fx-box .fx-set')), 'storage blocked: Settings still has the sound rows');
     ok(errors.length === 0, 'storage blocked: no errors ' + errors.join(' | '));

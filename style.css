@@ -514,6 +514,19 @@ input, select { font: inherit; font-size: 16px; color: var(--text); }
 .coach-rules-body .vids a { font-weight: 600; }
 .coach-rules-body .vids span { color: #6b5a3e; font-size: .92em; }
 
+/* The first screen (css/start.css) on the table, and the setup a card opens */
+#view-cards { display: flex; flex-direction: column; padding: 0 12px; }
+.front-top { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 0; color: #f3ead8; }
+.front-top h1 { margin: 0; font-size: 19px; line-height: 1.2; }
+#view-new { display: flex; flex-direction: column; }
+.new-top { flex: none; display: flex; align-items: center; padding: 6px 12px 6px 14px; border-bottom: 1px solid var(--line); background: var(--bg-soft); }
+.new-top h2 { margin: 0; font-size: 18px; line-height: 32px; }
+.new-body { flex: 1; min-height: 0; overflow-y: auto; }
+.new-bar { flex: none; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--bg-soft); }
+.new-bar .btn { display: flex; width: 100%; max-width: 560px; min-height: 48px; margin: 0 auto; font-size: 16px; }
+@media (orientation: landscape) and (max-height: 500px) { .front-top { padding: 6px 0 4px; } .new-bar { padding: 6px 12px; } .new-bar .btn { min-height: 42px; } }
+@media (min-width: 900px) { #view-cards { padding: 18px 24px; } .front-top { display: none; } }
+
 /* Small phones (320 px): Settings fits the screen (the seats row set the column wider than the phone) */
 @media (max-width: 899px) { .set-wrap { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 359px) { .set-sec .seg button, .fx-set .seg button { padding: 5px 8px; } .seat { gap: 6px; } }

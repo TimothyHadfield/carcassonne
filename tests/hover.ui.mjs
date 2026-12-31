@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join, extname, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { enter } from './enter.mjs';
 
 const ROOT = resolve(process.env.SITE_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..'));
 const pw = createRequire(import.meta.url)(join(homedir(), '.claude/tools/node_modules/playwright'));
@@ -37,7 +38,7 @@ async function open(engine, opt) {
   await ctx.route((u) => u.hostname !== '127.0.0.1', (r) => r.abort());
   await ctx.addInitScript(() => { try { localStorage.setItem('coach-offer:carc-first', 'true'); } catch {} });
   const page = await ctx.newPage(); page.setDefaultTimeout(8000);
-  await page.goto(URL); await page.waitForSelector('#world'); await page.waitForTimeout(600);
+  await page.goto(URL); await enter(page); await page.waitForTimeout(600);
   return { b, page };
 }
 async function firstMove(page) {

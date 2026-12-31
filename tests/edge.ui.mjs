@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join, extname, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { enter } from './enter.mjs';
 
 const ROOT = resolve(process.env.SITE_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..'));
 const require = createRequire(import.meta.url);
@@ -81,8 +82,9 @@ async function open(o) {
     self.__cheer = [];
     const t = setInterval(() => { if (self.FX && !self.FX.__spied) { const c = self.FX.celebrate; self.FX.celebrate = (o) => { self.__cheer.push(o && o.kind); return c(o); }; self.FX.__spied = 1; clearInterval(t); } }, 5);
   });
-  await page.goto(URL);
-  await page.waitForSelector(o.state && /"tab":"(scores|tiles|settings)"/.test(o.state) ? '#tabs' : '#world');
+  const tab = o.state && /"tab":"(scores|tiles|settings)"/.exec(o.state);
+  await page.goto(URL + (tab ? '#' + tab[1] : ''));
+  if (tab) await page.waitForSelector('#tabs'); else await enter(page);
   await page.waitForTimeout(o.wait == null ? 700 : o.wait);
   return { ctx, page, errors };
 }

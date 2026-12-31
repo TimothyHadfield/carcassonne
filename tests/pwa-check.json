@@ -1,8 +1,8 @@
 {
   "repo": "carcassonne",
-  "ready": "!!(window.CarcApp && document.querySelector('#world'))",
+  "ready": "(() => { const c = document.querySelector('[data-st-go]'); if (c && c.offsetParent) c.click(); return !!(window.CarcApp && document.querySelector('#world, [data-st-card]')); })()",
   "play": [
-    "(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); if (window.COACH && COACH.closeOffer) COACH.closeOffer(); const A = CarcApp; for (let i = 0; i < 100 && !A.isHumanTurn(); i++) await w(100); const st = A.state.game.st; window.__m = st.moves; const L = CarcEngine.legalPlacements(st)[0]; A.pickCell(L.x, L.y); document.getElementById('btn-place').click(); })()"
+    "(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); if (window.COACH && COACH.closeOffer) COACH.closeOffer(); const q = s => document.querySelector(s); if (q('[data-st-go]')) q('[data-st-go]').click(); else { q('[data-st-card=\"base\"]').click(); q('#btn-new-go').click(); } const A = CarcApp; for (let i = 0; i < 100 && !A.isHumanTurn(); i++) await w(100); const st = A.state.game.st; window.__m = st.moves; const L = CarcEngine.legalPlacements(st)[0]; A.pickCell(L.x, L.y); document.getElementById('btn-place').click(); })()"
   ],
   "played": "(() => { const g = CarcApp.state.game; return !!g && g.st.moves >= window.__m + 2 && CarcApp.isHumanTurn(); })()",
   "safe": "(() => { const b = document.querySelector('#tabs [data-tab=\"settings\"]'); if (b) b.click(); })()",

@@ -16,7 +16,8 @@
 <link rel="stylesheet" href="css/table.css?v=2">
 <link rel="stylesheet" href="css/coach.css?v=3">
 <link rel="stylesheet" href="css/profile.css?v=2.4.2">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="css/start.css?v=1">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" id="defs-host"></svg>
@@ -78,6 +79,17 @@
     </aside>
   </main>
 
+  <!-- ========================= PLAY: the first screen (a card per expansion) and the setup it opens ========================= -->
+  <main class="view tbl-surface tbl-wood-dark" id="view-cards" hidden>
+    <div class="front-top"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><h1>Carcassonne</h1></div>
+    <div class="st" id="start"></div>
+  </main>
+  <main class="view" id="view-new" hidden>
+    <div class="new-top" id="new-top"></div>
+    <div class="new-body" id="new-body"><div class="set-wrap" id="setup"></div></div>
+    <div class="new-bar"><button class="btn primary" id="btn-new-go">New game</button></div>
+  </main>
+
   <!-- ========================= TILES (real table) ========================= -->
   <main class="view" id="view-tiles" hidden>
     <div class="tt-head">
@@ -132,8 +144,10 @@
 <script src="js/tutorial.js?v=2"></script>
 <script src="js/profile.js?v=2.4.3"></script>
 <script src="js/carcprofile.js?v=20"></script>
-<script src="js/pwa.js?v=29" data-version="29"></script>
-<script src="js/app.js?v=25"></script>
+<script src="js/start.js?v=1"></script>
+<script src="js/start-art.js?v=1"></script>
+<script src="js/pwa.js?v=30" data-version="30"></script>
+<script src="js/app.js?v=26"></script>
 <script type="module" src="js/net.js?v=10"></script>
 </body>
 </html>

@@ -128,7 +128,7 @@
     if (!self.CarcNet) return null;
     net = self.CarcNet.createOnline({ game: self.CarcGame, gameId: 'carcassonne', botDelayMs: 750 });
     net.on('change', onNet);
-    net.on('error', (m) => { netErr = String(m || ''); if (S.tab === 'settings') renderSettings(); else if (S.tab === 'play' && S.game) $('substatus').textContent = netErr; });
+    net.on('error', (m) => { netErr = String(m || ''); if (setOpen()) renderSettings(); else if (S.tab === 'play' && S.game) $('substatus').textContent = netErr; });
     return net;
   }
   function netSeats(snap) {
@@ -147,7 +147,7 @@
         S.game = { online: true, st: snap.pub, seats: netSeats(snap), vals: [], tiles: snap.pub.moves ? null : snap.seats.map(() => 0), lost: [], race: [snap.pub.scores.slice()], log: [] };
         sel = null; ranked = null; rankedAt = -1; study = null; showBest = null; vs.user = false;
         save();
-        if (S.tab !== 'play') setTab('play'); else renderPlay(true);
+        if (S.tab !== 'play' || front) setTab('play'); else renderPlay(true);
         tick();
         return;
       }
@@ -178,7 +178,7 @@
         if (S.tab === 'play') renderDock();
       }
     }
-    if (S.tab === 'settings') renderSettings();
+    if (setOpen()) renderSettings();
   }
   function leaveOnline(already) {
     if (PF() && S.game && S.game.online) { const st = netSnap && netSnap.status; Profile[already && st === 'closed' ? 'cancel' : 'abandon']('online'); }
@@ -191,7 +191,7 @@
       if (S.tab === 'play') renderPlay(true);
       if (S.game) tick();
     }
-    if (S.tab === 'settings') renderSettings();
+    if (setOpen()) renderSettings();
   }
   async function createRoom() {
     const n = getNet(); if (!n || netBusy) return;
@@ -251,7 +251,7 @@
   }
   // kind: undefined (Settings' seats and rules), 'daily' (today's game vs Hard, standard rules, same bag
   // for everyone) or 'tut' (the guided first game vs Easy, a fixed bag).
-  function newGame(kind, auto) {
+  function newGame(kind) {
     if (S.game && S.game.online) leaveOnline();
     if (S.game && S.game.review) endReview();
     recordQuit(S.game);   // leaving a game after your first tile counts as a loss
@@ -269,12 +269,17 @@
     // Random first player; the guided game keeps you first, the Daily game picks it from its seed.
     o.first = kind === 'tut' ? 0 : kind === 'daily' ? (o.seed >>> 0) % seats.length : Math.floor(Math.random() * seats.length);
     const st = E.newGame(Object.assign({ players: seats.length }, o));
-    S.game = { st, seats, lost: [], race: [st.scores.slice()], log: [], acts: [], gid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), helped: false, moved: false, recorded: false, fresh: !auto, vals: [], tiles: seats.map(() => 0) };   // fresh: you asked for it, so it follows the Challenge switch
+    S.game = { st, seats, lost: [], race: [st.scores.slice()], log: [], acts: [], gid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), helped: false, moved: false, recorded: false, fresh: true, vals: [], tiles: seats.map(() => 0) };   // fresh: you asked for it, so it follows the Challenge switch (saves from before the cards hold games the site dealt itself)
     if (day) S.game.daily = day;
     if (kind === 'tut') S.game.tut = true;
     sel = null; handR = 0; ranked = null; rankedAt = -1; study = null; showBest = null; vs.user = false;
     save();
     closeSheet();
+    if (S.tab === 'play' && front) {   // from the cards or their setup to the table (Back leads to the cards)
+      const how = front === 'new' ? 'replaceState' : 'pushState';
+      front = ''; showViews();
+      afterStep(() => history[how](null, '', '#play'));
+    }
     renderPlay(true);
     tick();
   }
@@ -306,7 +311,7 @@
 
   function tick() {
     const g = S.game;
-    if (!g) return;
+    if (!g || front) return;   // the first screen is up: the computers wait for Continue
     if (g.review) { renderPlay(); return; }
     if (g.st.over) {
       recordEnd(g);
@@ -495,6 +500,7 @@
   }
   function logSync() {
     const P = PF(), g = S.game;
+    if (P && !g && !inRoom()) { P.settle(false); return; }   // no game saved: one still open in the log was lost
     if (!P || !g || g.review) return;
     try {
       const st = g.st, n = g.seats.length;
@@ -1117,7 +1123,7 @@
   }
 
   function renderPlay(refit) {
-    if (!S.game) { newGame(undefined, true); return; }
+    if (!S.game) { setTab('play', false, 'cards'); history.replaceState(null, '', url()); return; }   // no game yet: the cards
     logSync();
     document.body.classList.toggle('finale', ending());
     renderPlayers();
@@ -1420,21 +1426,15 @@
     return `<span class="seg" data-seg="${name}">${opts.map(([v, l]) => `<button data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</span>`;
   }
   function sw(name, on) { return `<button class="switch" role="switch" data-sw="${name}" aria-checked="${!!on}" aria-label="${name}"></button>`; }
-  function renderSettings() {
-    const s = S.set, tb = S.table;
-    const seats = s.seats.map((k, i) => `<div class="seat">${meepleIcon(i, 22)}${seg('seat' + i, [['you', 'You'], ['easy', 'Easy'], ['medium', 'Med'], ['hard', 'Hard']], k)}</div>`).join('');
-    $('settings').innerHTML = `
-      <section class="card set-sec"><h3>Play</h3>
-        <div class="set-row"><span class="l">Players</span>${seg('nseats', [[2, '2'], [3, '3'], [4, '4'], [5, '5']].concat(s.ic ? [[6, '6']] : []), s.seats.length)}</div>
-        ${seats}
-        <div class="set-row"><span class="l">Hints <button class="q" data-help="hints">?</button></span>${sw('hints', s.hints)}</div>
-        <div class="set-row"><span class="l">Study mode <button class="q" data-help="study">?</button></span>${sw('study', s.study)}</div>
-        ${PF() && youCount(s.seats) === 1 ? Profile.challengeHTML() : ''}
-        <div class="set-row"><span class="muted">Seats and rules start with the next game.</span><button class="btn primary small" id="btn-new">New game</button></div>
-        <div class="set-btns">${PF() ? `<button class="btn small pf-open" id="btn-stats">${Profile.avatarSVG(Profile.avatar, 20)}My stats</button><button class="btn small" id="btn-daily">${dailyDone() ? 'Daily ✓' : 'Daily game'}</button>` : ''}${self.COACH && self.CarcTutorial ? '<button class="btn small" id="btn-rules">Rules</button><button class="btn small" id="btn-tut">Guided game</button>' : ''}</div>
-      </section>
-      ${renderOnline()}
-      <section class="card set-sec"><h3>Rules</h3>
+  // The seats and rules rows stand in two places: Settings, and the setup a card opens. Only the open one is filled.
+  const setOpen = () => S.tab === 'settings' || (S.tab === 'play' && front === 'new');
+  const seatRows = () => `
+        <div class="set-row"><span class="l">Players</span>${seg('nseats', [[2, '2'], [3, '3'], [4, '4'], [5, '5']].concat(S.set.ic ? [[6, '6']] : []), S.set.seats.length)}</div>
+        ${S.set.seats.map((k, i) => `<div class="seat">${meepleIcon(i, 22)}${seg('seat' + i, [['you', 'You'], ['easy', 'Easy'], ['medium', 'Med'], ['hard', 'Hard']], k)}</div>`).join('')}
+        <div class="set-row"><span class="l">Hints <button class="q" data-help="hints">?</button></span>${sw('hints', S.set.hints)}</div>
+        <div class="set-row"><span class="l">Study mode <button class="q" data-help="study">?</button></span>${sw('study', S.set.study)}</div>
+        ${PF() && youCount(S.set.seats) === 1 ? Profile.challengeHTML() : ''}`;
+  const rulesCard = () => { const s = S.set; return `<section class="card set-sec"><h3>Rules</h3>
         <div class="set-row"><span class="l">River <button class="q" data-help="river">?</button></span>${sw('river', s.river)}</div>
         <div class="set-row"><span class="l">Inns &amp; Cathedrals <button class="q" data-help="ic">?</button></span>${sw('ic', s.ic)}</div>
         <div class="set-row"><span class="l">Traders &amp; Builders <button class="q" data-help="tb">?</button></span>${sw('tb', s.tb)}</div>
@@ -1444,7 +1444,23 @@
         <h4 class="set-sub">House rules</h4>
         <div class="set-row"><span class="l">Hand of tiles <button class="q" data-help="hand">?</button></span>${seg('hand', [[1, 'Off'], [2, '2'], [3, '3']], s.river ? 1 : s.hand || 1)}</div>
         <p class="set-note">Farmers off is the usual beginners' house rule. A hand of tiles turns the River off.</p>
+      </section>`; };
+  function renderSettings() {
+    if (S.tab === 'play' && front === 'new') {
+      $('settings').innerHTML = '';
+      $('new-top').innerHTML = START.back('Back') + '<h2>New game</h2>';
+      $('setup').innerHTML = `${rulesCard()}<section class="card set-sec"><h3>Play</h3>${seatRows()}</section>${renderOnline()}`;
+      return;
+    }
+    $('setup').innerHTML = '';
+    const tb = S.table;
+    $('settings').innerHTML = `
+      <section class="card set-sec"><h3>Play</h3>${seatRows()}
+        <div class="set-row"><span class="muted">Seats and rules start with the next game.</span><button class="btn primary small" id="btn-new">New game</button></div>
+        <div class="set-btns">${PF() ? `<button class="btn small pf-open" id="btn-stats">${Profile.avatarSVG(Profile.avatar, 20)}My stats</button><button class="btn small" id="btn-daily">${dailyDone() ? 'Daily ✓' : 'Daily game'}</button>` : ''}${self.COACH && self.CarcTutorial ? '<button class="btn small" id="btn-rules">Rules</button><button class="btn small" id="btn-tut">Guided game</button>' : ''}</div>
       </section>
+      ${renderOnline()}
+      ${rulesCard()}
       <section class="card set-sec"><h3>Sound &amp; effects</h3><div id="fx-box"></div></section>
       <section class="card set-sec"><h3>At the table</h3>
         <div class="set-row"><span class="l">Players</span>${seg('tplayers', [[2, '2'], [3, '3'], [4, '4'], [5, '5']], tb.names.length)}</div>
@@ -1494,6 +1510,8 @@
   // The results sheet and the "?" bubble each get a history step, so Back closes them first
   // (and only then goes to the tab you were on). Closing one by hand takes its step back out.
   let popSkip = false, afterPop = null;
+  // f() once a closing bubble's step back has happened (at once when there is none)
+  const afterStep = (f) => { if (!popSkip) { f(); return; } const p = afterPop; afterPop = p ? () => { p(); f(); } : f; };
   const overlayStep = () => { if (!(history.state && history.state.overlay)) history.pushState({ overlay: 1 }, '', location.hash); };
   function dropStep() { if (history.state && history.state.overlay) { popSkip = true; history.back(); } }
   function openSheet(html) { $('sheet').innerHTML = html; $('sheet-back').hidden = false; $('pop').hidden = true; overlayStep(); }
@@ -1507,10 +1525,10 @@
     $('pop').hidden = true;
     if (!fromBack && $('sheet-back').hidden) dropStep();
   }
-  function showHelp(btn) {
+  function showHelp(btn, key) {
     const pop = $('pop');
     if ($('sheet-back').hidden) overlayStep();
-    pop.textContent = HELP[btn.dataset.help] || '';
+    pop.textContent = HELP[key || btn.dataset.help] || '';
     pop.hidden = false;
     const r = btn.getBoundingClientRect();
     const w = Math.min(320, window.innerWidth - 24);
@@ -1520,20 +1538,90 @@
   }
 
   // ================================================================ tabs + events
-  function setTab(t, push) {
-    if (popSkip && push !== false) { afterPop = t; return; }   // a closing bubble is still stepping back: go after it
-    if (t === 'play' && S.tab !== 'play') vs.user = false;   // back on the board: auto fit
-    if (t !== 'play' && S.game && S.game.review) endReview(true);
+  // What the Play tab shows: '' = the table, 'cards' = the first screen (a card per expansion), 'new' = the setup a card
+  // opens. Off the table the computers wait, on the other tabs too. The address: nothing = the cards, #new, #play.
+  let front = '';
+  const hashOf = () => (S.tab !== 'play' ? '#' + S.tab : front === 'cards' ? '' : front === 'new' ? '#new' : '#play');
+  const url = () => hashOf() || location.pathname + location.search;
+  function showViews() {
+    const on = S.tab !== 'play' ? S.tab : front || 'play';
+    for (const v of ['play', 'cards', 'new', 'tiles', 'scores', 'settings']) $('view-' + v).hidden = v !== on;
+  }
+  // to: which Play screen (default: the table, or the cards when there is no game). An online game is never covered.
+  function setTab(t, push, to) {
+    if (popSkip && push !== false) { afterStep(() => setTab(t, push, to)); return; }   // a closing bubble is still stepping back: go after it
+    const was = front;
+    if (t === 'play') {
+      front = S.game && S.game.online ? '' : to || (S.game ? '' : 'cards');
+      if (front && !was) { gen++; finale = null; document.body.classList.remove('finale'); }   // a computer's move on its way waits too
+      if (!front && was) liveKey = null;
+    }
+    if (t === 'play' && (S.tab !== 'play' || was)) vs.user = false;   // back on the board: auto fit
+    if ((t !== 'play' || front) && S.game && S.game.review) endReview(true);
     S.tab = t; save();
     document.querySelectorAll('#tabs button').forEach((b) => b.toggleAttribute('aria-current', b.dataset.tab === t));
     document.querySelectorAll('#tabs button').forEach((b) => { if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); });
-    for (const v of ['play', 'tiles', 'scores', 'settings']) $('view-' + v).hidden = v !== t;
-    if (push !== false && location.hash !== '#' + t) history.pushState(null, '', '#' + t);
+    showViews();
+    if (push !== false && location.hash !== hashOf()) history.pushState(front === 'new' && was === 'cards' ? { via: 1 } : null, '', url());
     render();
-    if (t === 'play' && S.game && S.game.st.over) tick();
+    if (t === 'play' && S.game && (S.game.st.over || was)) tick();
   }
+
+  // ---------------------------------------------------------------- the first screen (js/start.js, the look shared with other games; pictures js/start-art.js)
+  const CARDS = [
+    { id: 'base', name: 'Base game', sub: '72 tiles, 2–5 players' },
+    { id: 'river', name: 'River', sub: 'Adds 12 tiles' },
+    { id: 'ic', name: 'Inns & Cathedrals', sub: 'Adds 18 tiles, up to 6 players' },
+    { id: 'tb', name: 'Traders & Builders', sub: 'Adds 24 tiles' },
+  ];
+  const ADDS = ['river', 'ic', 'tb'];
+  const table = () => (S.game && S.game.review ? S.game.real : S.game);
+  function renderCards() {
+    logSync();
+    const g = table(), has = g ? ADDS.filter((k) => g.st.opts[k]) : [];
+    const on = (id) => g && (id === 'base' ? !has.length : has.includes(id));
+    const what = !g ? '' : g.tut ? 'Guided game' : g.daily ? 'Daily game' : has.length > 1 && self.CarcProfile ? CarcProfile.variant(g.st.opts) : CARDS.find((c) => c.id === (has[0] || 'base')).name;
+    const turn = !g ? '' : g.st.over ? 'Game over' : isHumanTurn() ? 'Your turn' : g.st.bag.length + ' tiles left';
+    const at = (f) => (k) => { hidePop(); f(k); };
+    START.show($('start'), {
+      cards: CARDS.map((c) => ({ ...c, art: CarcStartArt(c.id), now: on(c.id) ? (g.st.over ? 'Game over' : 'Playing') : '' })),
+      cont: g ? `${what} · ${g.seats.length} players · ${turn}` : '',
+      links: [['online', 'Play online'], ...(PF() ? [['daily', dailyDone() ? 'Daily ✓' : 'Daily game'], ['stats', 'My stats']] : [])],
+      pick: at(pickCard),
+      // the base game's rules sheet; an expansion's own "?" (the same words as beside its switch)
+      rules: (k) => { if (k === 'base') openRules(); else showHelp(document.querySelector(`[data-st-rules="${k}"]`), k); },
+      go: at(() => setTab('play', true, '')),
+      link: at((k) => {
+        if (k === 'daily') openDaily();
+        else if (k === 'stats') openStats();
+        else { setTab('play', true, 'new'); afterStep(() => $('net-code') && $('net-code').closest('section').scrollIntoView({ block: 'end' })); }
+      }),
+    });
+  }
+  // A card is a starting point: its own expansion on, the others off; the setup it opens has every switch.
+  function pickCard(k) {
+    for (const a of ADDS) S.set[a] = a === k;
+    if (!S.set.ic && S.set.seats.length > 5) S.set.seats.length = 5;   // as with the switches: the 6th player needs I&C,
+    if (S.set.river) S.set.hand = 1;                                    // and the River takes no hands of tiles
+    save(); setTab('play', true, 'new'); $('new-body').scrollTop = 0;
+  }
+  // A game under way is only left on a yes. No: back to it (from the cards: stay there).
+  function askFirst(go) {
+    const g = table();
+    if (askLeave(go)) return;
+    if (!PF() || !g || g.st.over || !(g.st.moves > 0)) { go(); return; }
+    const loss = g.moved && !g.tut && !g.recorded && youCount(g.seats) === 1;
+    Profile.confirmQuit('g', { always: true, title: 'Quit this game?' + (loss ? ' It counts as a loss.' : '') }).then((y) => { if (y) go(); else if (S.tab === 'play' && front === 'new') setTab('play', true, ''); });
+  }
+  function openDaily() {
+    if (dailyDone()) { openStats('daily'); return; }
+    const g = table();
+    if (g && g.daily && g.daily === Profile.daily.date() && !g.st.over) { setTab('play', true, ''); return; }   // today's goes on
+    askFirst(() => { if (S.tab !== 'play') setTab('play'); newGame('daily'); });
+  }
+
   function render() {
-    if (S.tab === 'play') { renderPlay(); }
+    if (S.tab === 'play') { if (front === 'cards') renderCards(); else if (front === 'new') renderSettings(); else renderPlay(); }
     else if (S.tab === 'tiles') renderTiles();
     else if (S.tab === 'scores') renderScores();
     else renderSettings();
@@ -1542,12 +1630,17 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button, [data-fi]');
     const pop = $('pop');
-    if (!pop.hidden && !(b && b.dataset.help)) hidePop();
+    if (!pop.hidden && !(b && (b.dataset.help || b.dataset.stRules))) hidePop();
     if (e.target === $('sheet-back')) { closeSheet(); return; }
     if (!b) return;
     const d = b.dataset;
     if (d.help) { showHelp(b); return; }
-    if (d.tab) { setTab(d.tab); return; }
+    if (d.tab) {   // Play tapped on Play: the cards
+      if (d.tab !== 'play' || S.tab !== 'play') setTab(d.tab); else if (front !== 'cards') setTab('play', true, 'cards');
+      return;
+    }
+    if (b.classList.contains('st-back')) { if (history.state && history.state.via) history.back(); else setTab('play', true, 'cards'); return; }
+    if (b.id === 'btn-new-go') { askFirst(() => newGame()); return; }
     if (d.close !== undefined) { closeSheet(); return; }
     // ---- play
     if (b.closest('#hand') && d.fig) {
@@ -1714,18 +1807,19 @@
     save();
   });
   window.addEventListener('popstate', () => {
-    if (popSkip) { popSkip = false; const t = afterPop; afterPop = null; if (t) setTab(t); return; }
+    if (popSkip) { popSkip = false; const f = afterPop; afterPop = null; if (f) f(); return; }
     // Back with the rules sheet or My stats open: close it and stay put
     const kitOpen = (self.COACH && COACH.rulesOpen()) || (self.Profile && Profile.isOpen && Profile.isOpen());
     if (kitOpen) {
       try { if (COACH.rulesOpen()) COACH.closeRules(); if (Profile.isOpen()) Profile.closePanel(); } catch (err) { /* never stops the game */ }
-      history.pushState(null, '', '#' + S.tab);
+      history.pushState(null, '', url());
       return;
     }
-    const t = (location.hash || '#play').slice(1);
+    const t = location.hash.slice(1);
     // Back with the results sheet or a "?" bubble open: close it and stay put
     if (!$('sheet-back').hidden || !$('pop').hidden) { closeSheet(true); hidePop(true); return; }
     if (['play', 'tiles', 'scores', 'settings'].includes(t)) setTab(t, false);
+    else if (!t || t === 'new') setTab('play', false, t || 'cards');
   });
   // Two tabs of the same game: a tab that sees the other one save takes its game, so
   // neither wipes the other's moves. Only the tab that moved last (or was touched) runs the computers.
@@ -1747,7 +1841,7 @@
   const lead = () => { if (leader) return; leader = true; if (S.game && !S.game.st.over && !isHumanTurn()) tick(); };
   document.addEventListener('pointerdown', lead, true);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) lead(); });
-  window.addEventListener('resize', () => { if (S.tab === 'play' && S.game) { if (!vs.user) fit(); renderPlay(); } });
+  window.addEventListener('resize', () => { if (S.tab === 'play' && S.game && !front) { if (!vs.user) fit(); renderPlay(); } });
 
   // ---------------------------------------------------------------- boot
   $('defs-host').innerHTML = RD.DEFS;
@@ -1758,9 +1852,9 @@
         game: 'carcassonne', levels: CarcProfile.LEVELS, achievements: CarcProfile.achievements(),
         modes: { help: { name: 'Computers, with help' }, friends: { name: 'Pass the phone' }, online: { name: 'Online' } },
         log: CarcProfile.LOG,
-        daily: { title: 'Daily game', onPlay: () => { Profile.closePanel(); const go = () => { setTab('play'); newGame('daily'); }; if (!askLeave(go)) go(); } },
+        daily: { title: 'Daily game', onPlay: () => { Profile.closePanel(); openDaily(); } },
         draws: true,
-        onChange: (what) => { if (S.tab === 'settings' && (what === 'me' || what === 'import' || what === 'result' || what === 'reset')) renderSettings(); },
+        onChange: (what) => { if ((S.tab === 'settings' || (S.tab === 'play' && front)) && (what === 'me' || what === 'import' || what === 'result' || what === 'reset')) render(); },
       });
       pfReady = true;
     } catch (e) { pfReady = false; }
@@ -1770,7 +1864,7 @@
     tour = COACH.tour({
       id: CarcTutorial.ID,
       steps: CarcTutorial.steps({ game: () => (tutOn() ? S.game : null), sel: () => (tutOn() ? sel : null) }),
-      pauseIf: () => S.tab !== 'play' || !tutOn() || !$('sheet-back').hidden || (self.Profile && Profile.isOpen && Profile.isOpen()),
+      pauseIf: () => S.tab !== 'play' || !!front || !tutOn() || !$('sheet-back').hidden || (self.Profile && Profile.isOpen && Profile.isOpen()),
     });
   }
   // A new version of the site reloads itself only at a quiet moment (js/pwa.js): no room, nothing open,
@@ -1778,32 +1872,46 @@
   if (self.PWA) PWA.safeToReload = () => {
     if (inRoom() || (S.game && S.game.online) || !$('sheet-back').hidden || !$('pop').hidden) return false;
     if (self.Profile && Profile.isOpen && Profile.isOpen()) return false;
-    if (self.COACH && (COACH.rulesOpen() || tutOn())) return false;
+    if (self.COACH && (COACH.rulesOpen() || (tutOn() && !front))) return false;
     const a = document.activeElement;
     if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return false;
+    if (front) return true;   // the cards or their setup: the game is saved and waits
     const g = S.game;
     if (!g || g.review || g.st.over || g.st.moves === 0) return !(g && g.review);
     return S.tab !== 'play' && isHumanTurn();
   };
   const startTab = (location.hash || '').slice(1);
+  // The address says where: a tab, #play (a reload in the middle of a game keeps it) or #new; without one the cards.
+  // A phone that is still in an online room goes where it was: tryResume() below brings the room back.
+  const roomKept = (() => { try { return !!(JSON.parse(localStorage.getItem('online.carcassonne')) || {}).code; } catch (e) { return false; } })();
+  let at = '';
   if (['play', 'tiles', 'scores', 'settings'].includes(startTab)) S.tab = startTab;
-  history.replaceState(null, '', '#' + S.tab);
-  setTab(S.tab, false);
+  else if (startTab === 'new') { S.tab = 'play'; at = 'new'; }
+  else if (!roomKept) { S.tab = 'play'; at = 'cards'; }
+  setTab(S.tab, false, at);
+  history.replaceState(history.state && front === 'new' ? history.state : null, '', url());
   if (S.game && !S.game.st.over) tick();
   if (tour && tutOn() && !S.game.st.over) tour.resume();   // carry on the guided game after a reload
   // First visit: offer the guided game once.
   if (firstVisit && tour && !tour.seen() && !COACH.offered(CarcTutorial.ID)) {
-    COACH.offer({ id: CarcTutorial.ID, title: 'New to Carcassonne?', text: 'Play one guided game against an easy computer.', yes: 'Show me', no: 'No thanks', onYes: () => startTutorial(), place: 'auto', avoid: ['#btn-place'] });
+    COACH.offer({ id: CarcTutorial.ID, title: 'New to Carcassonne?', text: 'Play one guided game against an easy computer.', yes: 'Show me', no: 'No thanks', onYes: () => startTutorial(), place: 'auto', avoid: ['#btn-place', '.st-tx'] });
   }
   // Back into an online room after a reload (only if this browser was in one).
   function tryResume() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem('online.carcassonne')); } catch (e) { saved = null; }
-    if (saved && saved.code && getNet()) net.resume();
+    if (!(saved && saved.code && getNet())) return;
+    let touched = false; document.addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
+    Promise.resolve(net.resume()).then((ok) => {
+      if (S.tab !== 'play' || front || touched || (S.game && S.game.online)) return;
+      if (!ok) setTab('play', false, 'cards');                 // the room is gone: the cards
+      else if (inRoom()) setTab('play', false, 'new');         // still waiting to start: the setup, with the room in it
+      history.replaceState(null, '', url());
+    });
   }
   if (self.CarcNet) tryResume(); else window.addEventListener('carcnet', tryResume, { once: true });
   // "Find players": lists waiting rooms; one tap types the code and presses Join.
   function addFind() { if (self.CarcNet.findPlayers) self.CarcNet.findPlayers({ online: () => getNet(), code: '#net-code', join: '#net-join', create: '#net-create' }); }
   if (self.CarcNet) addFind(); else window.addEventListener('carcnet', addFind, { once: true });
-  self.CarcApp = { get state() { return S; }, get net() { return netSnap; }, get sel() { return sel; }, newGame, submit, pickCell, undo, startReview, reviewTo, endReview, isHumanTurn, replayTo };
+  self.CarcApp = { get state() { return S; }, get net() { return netSnap; }, get sel() { return sel; }, get front() { return front; }, newGame, submit, pickCell, undo, startReview, reviewTo, endReview, isHumanTurn, replayTo };
 })();

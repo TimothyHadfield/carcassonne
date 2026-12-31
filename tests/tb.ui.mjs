@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join, extname, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { enter } from './enter.mjs';
 
 const ROOT = resolve(process.env.SITE_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..'));
 const require = createRequire(import.meta.url);
@@ -67,7 +68,7 @@ async function open(saved, viewport) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message)));
   await page.goto(URL);
-  await page.waitForSelector('#world');
+  await enter(page);
   await page.waitForTimeout(500);
   return { ctx, page, errors };
 }
