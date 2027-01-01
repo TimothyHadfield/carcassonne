@@ -119,6 +119,7 @@
   let netSnap = null;      // last snapshot from the room
   let netErr = '';
   let netBusy = false;
+  let joining = false;     // a friend's host has been asked for a seat and hasn't answered yet
   let sentAt = -1;         // move number my last online move was sent at; my turn waits until the room moves on
   let localBackup = null;  // the local game, put back when the room ends
   let notice = null;       // a one-off line under the status ({g, at, text}), gone after the next move
@@ -206,10 +207,10 @@
   }
   async function joinRoom(code) {
     const n = getNet(); if (!n || netBusy) return;
-    netBusy = true; netErr = ''; renderSettings();
+    netBusy = joining = true; netErr = ''; renderSettings();
     const r = await n.joinRoom(code, S.set.oname || 'Player');
-    netBusy = false;
-    if (!r.ok) netErr = r.message;
+    netBusy = joining = false;
+    if (!r.ok && !r.left) netErr = r.message;   // left = cancelled while the host was still asked
     renderSettings();
   }
 
@@ -1725,6 +1726,7 @@
     const t = (location.hash || '#play').slice(1);
     // Back with the results sheet or a "?" bubble open: close it and stay put
     if (!$('sheet-back').hidden || !$('pop').hidden) { closeSheet(true); hidePop(true); return; }
+    if (joining) leaveOnline();
     if (['play', 'tiles', 'scores', 'settings'].includes(t)) setTab(t, false);
   });
   // Two tabs of the same game: a tab that sees the other one save takes its game, so

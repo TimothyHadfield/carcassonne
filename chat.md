@@ -63,3 +63,6 @@
 - **Built:** tiles-left count 11 -> 13 px; plate names wrap to 2 lines instead of "Medium..."; 3 players on an upright phone use the coloured plate edge so names fit; phone on its side with 2-3 players stacks plates one per row; style.css v17, pwa v17.
 - **Verified:** new `tests/fit-ui.mjs` (61-tile 5-player, 3-player, 2-player at 393/320/659x393/1280/1440, WebKit) 256/256, 21 fails on old code; engine 170, odds 15, online 18, improve 17, tb 55, zoom 60, fx 50, edge 121, vis 40, improve.ui 35, tb.ui 38, pwa-check 18/18.
 - **Open:** 16-character online names not run; real iPhone.
+
+## 2027-01-01 — shared kits e980ca45 / 2.5.2 / 1.0.4 (kit rollout builder, pwa 30)
+- Kits copied; Back stops a join in progress, no message for a join that was left. Verified on the emulators in WebKit (join and leave with the host away, Back while joining, reload without internet, host reload after a friend's move) + engine, odds, online, improve, tb tests. The `start-screen` branch wasn't touched.
