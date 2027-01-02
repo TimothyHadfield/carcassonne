@@ -1,6 +1,6 @@
 name: expert check
 # The Expert level on GitHub, never on the site. Push to a branch:
-#   expert-bars/...   its matches against Hard (tools/expert-arena.js), 3 computers
+#   expert-bars/...   its matches against Hard (tools/expert-arena.js), 3 computers; expert-bars/two...: 2 players only
 #   expert-time/...   only its thinking time on a slowed computer, three computers side by side
 #   expert-check/...  all tests of the repo, each group on its own computer, and its thinking time
 on:
@@ -28,10 +28,11 @@ jobs:
         run: |
           set -e
           mkdir out
+          case "$GITHUB_REF_NAME" in expert-bars/two*) sizes="2";; *) sizes="2 3 4 5";; esac
           for j in 0 1 2 3; do
             ( k=$(( ${{ matrix.part }} * 4 + j ))
-              for n in 2 3 4 5; do node tools/expert-arena.js $n 300 $k 12; done > out/bars-$k.txt
-              node tools/expert-arena.js 2 200 $k 12 2 >> out/bars-$k.txt ) &
+              for n in $sizes; do node tools/expert-arena.js $n 300 $k 12; done > out/bars-$k.txt
+              if [ "$sizes" != 2 ]; then node tools/expert-arena.js 2 200 $k 12 2 >> out/bars-$k.txt; fi ) &
             pids="$pids $!"
           done
           for p in $pids; do wait $p; done

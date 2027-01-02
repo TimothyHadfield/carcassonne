@@ -26,7 +26,7 @@ const FAULTS = [
   [P, 'it says yes to the River', '&& !o.river', ''],
   [P, 'it says yes to a hand of tiles', ' && !(+o.hand > 1)', ''],
   [P, 'it says yes to farmers off', 'o.farmers !== false && ', ''],
-  [P, 'after a failure it never tries again', 'w = null; loading = null; ready = false; waiting.clear();', 'w = null; ready = false; waiting.clear();'],
+  [P, 'after a failure it never tries again', 'w = null; loading = {}; ready = false; waiting.clear();', 'w = null; ready = false; waiting.clear();'],
   [P, 'a silent worker is waited for', 'end(new Error(\'expert: no answer\'))', 'undefined'],
   [P, 'time in another app counts', '!hidden() && ', ''],
   [P, 'the page is never asked if it is hidden', 'hidden = hidden || outOfSight;', 'hidden = () => false;'],
@@ -47,8 +47,8 @@ const FAULTS = [
   [K, 'the network plays with more players', 'q.table.n === 2;', 'q.table.n <= 5;'],
   [K, 'lateness is not taken off', 'q.ms && q.ms - wait', 'q.ms'],
   [P, 'the network is fetched for everybody', 'players === 2;', 'players > 1;'],
-  [P, 'the network is fetched after every Undo', "if (!/stopped/.test(err.message)) file = null;", 'file = null;'],
-  [P, 'a damaged file is kept', "if (!/stopped/.test(err.message)) file = null;", ''],
+  [P, 'the network is fetched after every Undo', 'file ? first(file) : bytes()', 'bytes()'],
+  [P, 'a damaged file is kept', 'first(f).then(() => { file = f; })', '(file = f, first(f))'],
   [P, 'stop does nothing', 'if (waiting.size) end(', 'if (false) end('],
 ];
 const only = process.argv[2], tmp = fs.mkdtempSync(path.join(js, '../tests/.faults-'));

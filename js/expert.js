@@ -50,7 +50,6 @@
       const all = [...waiting.values()];
       if (w) w.terminate();
       w = null; loading = {}; ready = false; waiting.clear();
-      if (!/stopped/.test(err.message)) file = null;   // it may be the file: fetch it again
       for (const q of all) { clearInterval(q.timer); q.rej(err); }
     }
     const answer = (id, v) => { const q = waiting.get(id); if (q) { waiting.delete(id); clearInterval(q.timer); q.res(v); } };
@@ -81,7 +80,7 @@
       } catch (e) { w = null; return Promise.reject(e); }
       const first = (net) => ask({ load: true, table: table(E.newGame({ players: two ? 2 : 3, seed: 1 })), net });
       const bytes = () => wait((id) => get().then((f) => answer(id, f), (e) => { if (waiting.has(id)) end(e); }));
-      const all = !two ? first() : file ? first(file) : bytes().then((f) => first(f).then(() => { file = f; }));
+      const all = !two ? first() : file ? first(file) : bytes().then((f) => first(f).then(() => { file = f; }));   // kept only once the worker took it
       return (loading[two] = all.then(() => { ready = true; }));
     }
     // One failure is tried again quietly, with a new worker; the second is an error.

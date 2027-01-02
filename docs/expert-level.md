@@ -1,22 +1,33 @@
 # The Expert level (2027-01-02)
 
-A look-ahead above Hard, no training. Where the idea was measured first: `docs/trained-computer-plan.md` on branch `trained-computer`.
+Two computers under one name: **with 2 players a trained network** (pwa 35), with 3-5 players a look-ahead without training. Plan, training and all its matches: `docs/trained-computer-plan.md` on branch `trained-computer`.
 
-## How it plays
+## How it plays with 2 players
+A small network (32,880 weights, 0.13 MB) says how good a position is. The Expert judges all its moves one move deep, then the best 12 again: every tile the rival could draw, by how many are left, and the best of the 16 answers Hard likes most. No chance in it: same table, same move. It learned by playing against itself (rounds 0-10, 1.2 million games, 18.4 computer hours on GitHub, run 53291405633).
+
+**The counted match** (run 53326053495, read once, bar fixed before: lower bound above 55%): it beats the Expert that was here before, the look-ahead, in **98.1% of 600 games (97.0 to 99.2)**, in about half the time a move.
+
+**Bar for the page's own code, written before the run:** 300 two-player games against the site's Hard with the site's engine (`expert-bars/two`): lower 95% bound **above 90%**. One run, read once.
+
+- **The file** `js/expert-net.bin` is fetched on the Expert's first turn in a 2-player game and kept for offline from then on. It is NOT in the offline list: who never plays the Expert never loads it, and without internet before that first turn the page says "Expert could not load". A damaged or wrong file is an error too. The look-ahead never steps in.
+- **The same player as measured:** `tests/expert-net.json` holds 48 tables with the measured player's moves; on 332 positions of 8 whole games the page's copy chose the same move every time.
+
+## How it plays with 3-5 players
 It takes Hard's 16 best moves and plays the game on to its end over and over, every player on Hard, the tiles that are left in a new random order each time. The weaker half of the moves drops out and the rest get twice as many games, until one is left: 384 games a move.
 
 | File | What |
 |---|---|
-| `js/expert-search.js` | the thinking: the base rules and Hard once more on flat arrays (about 20 times faster), then the look-ahead. Worker and tests only, never in the page |
+| `js/expert-net.js`, `js/expert-net.bin` | 2 players: the network, its thinking, its weights. Worker and tests only |
+| `js/expert-search.js` | the base rules and Hard once more on flat arrays (about 20 times faster), then the look-ahead for 3-5 players. Worker and tests only, never in the page |
 | `js/expert-worker.js` | runs it away from the page |
 | `js/expert.js` | page side: which games it plays, what it is told, checks its answer with the site's rules, failures |
 
 - **It is told** the board, scores, meeples, the tile in hand and how many of each tile are left. Never the order of the bag.
-- **The clock:** 1.1 s. It sees how long a game takes, shares the time left among the rounds and looks at the clock before every game. A question that reaches the worker late has less time. A fast device never reaches it. No answer for 15 s counts as a failure, but only time with the page in sight counts (a phone stops the worker while you are in another app).
+- **The clock:** 1.1 s. It sees how long a game takes, shares the time left among the rounds and looks at the clock before every game (the network: before every tile the rival could draw; a move not looked at all the way does not count). A question that reaches the worker late has less time. A fast device never reaches it. No answer for 15 s counts as a failure, but only time with the page in sight counts (a phone stops the worker while you are in another app).
 - **It never turns into Hard.** A first failure is tried again quietly. If it still can't run, the game waits: "Expert could not load", with Try again and Other level. Such a game is no loss.
 - **Only** the base rules with 2-5 players, not in online rooms. The Daily game stays against Hard.
 
-## Bars
+## Bars of the look-ahead
 The bars came with the lead's order for this level, before the run, but this repo first says them in commit 7aef5dc, minutes AFTER the results were read. So nothing here proves they were fixed before: don't call them that. Next time commit the bar before the run.
 
 300 games on new seeds (700000+) with the site's own engine and Hard: 2 players lower 95% bound above 80%. For 3, 4 and 5 players one Expert against Hards, its seat going round, 300 games a size: a size opens when the lower bound beats the even share.
@@ -25,7 +36,7 @@ Measured on GitHub, run 53292034090, read once. **All four sizes pass.**
 
 | players | games | wins | 95% | even share | average points | ms a move (slowest) |
 |---|---|---|---|---|---|---|
-| 2 | 300 | **90.8%** | 87.6 to 94.1 | 50% | 98 – 73 | 271 (1,023) |
+| 2 (until pwa 34) | 300 | **90.8%** | 87.6 to 94.1 | 50% | 98 – 73 | 271 (1,023) |
 | 3 | 300 | **67.1%** | 61.9 to 72.4 | 33.3% | 76 – 65 | 291 (896) |
 | 4 | 300 | **59.8%** | 54.3 to 65.3 | 25% | 64 – 54 | 307 (918) |
 | 5 | 300 | **52.2%** | 46.6 to 57.7 | 20% | 54 – 45 | 318 (936) |
@@ -49,5 +60,6 @@ Why the clock was changed (pwa 34): with a clock of 1.5 s one slowed run had a m
 
 ## When you change something
 - `js/engine.js` or the Hard part of `js/ai.js`: change `js/expert-search.js` too (`tests/expert.test.js` fails until they agree) and measure again.
-- Any of the three files: bump its `?v=` (in `index.html`, in `WORKER` in `js/expert.js`, in `js/expert-worker.js`) and pwa `data-version`.
-- Tests: `node tests/expert.test.js`, `node tools/expert-faults.js` (29 planted faults), `node tests/expert.ui.mjs`, `node tests/expert-time.mjs`. On GitHub: push to `expert-check/<name>`; only the time on three slowed computers: `expert-time/<name>`; the matches: `expert-bars/<name>`.
+- The network's inputs, sizes or weights, or how it thinks: train or measure again; new weights need a new `CHECK` in `js/expert-net.js`, `?v=` in `NET` in `js/expert.js`, and a new `tests/expert-net.json`.
+- Any of the files: bump its `?v=` (in `index.html`, in `WORKER` in `js/expert.js`, in `js/expert-worker.js`) and pwa `data-version`.
+- Tests: `node tests/expert.test.js`, `node tools/expert-faults.js` (46 planted faults), `node tests/expert.ui.mjs`, `node tests/expert-time.mjs`. On GitHub: push to `expert-check/<name>`; only the time on three slowed computers: `expert-time/<name>`; the matches: `expert-bars/<name>`.
