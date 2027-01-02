@@ -4,6 +4,8 @@
 //   node tools/net/job.js merge <dir>     joins the results of all jobs and prints the table
 'use strict';
 const fs = require('fs'), path = require('path'), { fork } = require('child_process');
+const cfg = () => JSON.parse(fs.readFileSync(process.env.RUN_FILE || path.join(__dirname, '../../.github/net-run.json'), 'utf8'));
+if (/^river/.test(cfg().step)) process.env.RULES = 'river';   // before the rules are loaded; the processes started from here get it too
 const X = require('./fast.js'), S = require('./search.js'), A = require('./arena.js'), N = require('./net.js');
 const PROCS = +process.env.PROCS || 4;
 
@@ -26,6 +28,8 @@ const STEPS = {
   // look-aheads as they play on the site
   probe: { parts: 2, seed: 500000, minutes: 25, matches: () => [['points: net2-12x16 vs Hard, the final again', N.net2(theNet(), 12, 16), X.hard, 100, true],
     ...[3, 4, 5].flatMap((n) => [[`${n} players: net1 among Hards`, N.net1(theNet()), X.hard, 150, true, n], [`${n} players: net1 among halving-16x6`, N.net1(theNet()), CHAMP[1], 60, true, n]])] },
+  // The River: {"step": "river", "trainRun": "<run of net-river>"}; bars in docs/river-plan.md
+  river: { parts: 6, seed: 520000, minutes: 70, last: 6, matches: () => [['COUNTED: net2-12x16 (River) vs ' + CHAMP[0], N.net2(theNet(6), 12, 16), CHAMP[1], 300, true], ['COUNTED: net2-12x16 (River) vs Hard', N.net2(theNet(6), 12, 16), X.hard, 100, true], ['COUNTED: net2-12x16 (River) vs the base game\'s net', N.net2(theNet(6), 12, 16), N.net2(N.load(path.join(__dirname, 'base-net.json')), 12, 16), 150, true]] },
   // is it still growing? round 10 against round 3, both in the chosen form
   growth: { parts: 6, seed: 600000, minutes: 60, matches: () => [[cfg().player + ': round 10 vs round 3', form()(theNet()), form()(theNet(3)), 150, true]] },
 };
@@ -34,7 +38,6 @@ const form = () => { const k = cfg().player; if (!NETS[k]) throw new Error('unkn
 // the computer to beat: the best plain look-ahead
 const CHAMP = ['halving-16x6', S.halving(16, 6)];
 const NETS = { net1: (n) => N.net1(n), 'net2-12x16': (n) => N.net2(n, 12, 16), 'cut-8x40x2': (n) => N.cut(n, 8, 40, 2), 'cut-8x28x8': (n) => N.cut(n, 8, 28, 8) };
-const cfg = () => JSON.parse(fs.readFileSync(process.env.RUN_FILE || path.join(__dirname, '../../.github/net-run.json'), 'utf8'));
 
 // one process: its share of the seeds; stops at the time limit, whatever the scores are
 function child(step, slot, slots) {
@@ -59,7 +62,7 @@ function merge(dir) {
 }
 if (require.main === module) {
   const [, , what, a, b, c] = process.argv;
-  if (what === 'plan') { const s = cfg().step; if (!STEPS[s]) throw new Error('unknown step ' + s); console.log('parts=' + JSON.stringify(Array.from({ length: STEPS[s].parts }, (_, i) => i))); console.log('step=' + s); console.log('from=' + (cfg().trainRun || '')); }
+  if (what === 'plan') { const s = cfg().step; if (!STEPS[s]) throw new Error('unknown step ' + s); console.log('parts=' + JSON.stringify(Array.from({ length: STEPS[s].parts }, (_, i) => i))); console.log('step=' + s); console.log('from=' + (cfg().trainRun || '')); console.log('nets=' + (STEPS[s].last || '3 10')); }
   else if (what === 'run') {
     const s = cfg().step, n = STEPS[s].parts * PROCS;
     for (let j = 0; j < PROCS; j++) fork(__filename, ['child', s, +a * PROCS + j, n]).on('exit', (x) => { if (x) { process.exitCode = 1; console.log('a process failed'); } });

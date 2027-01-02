@@ -18,7 +18,7 @@ function look2(k) {
     for (const m of L) {
       A.copy(S).play(m.c, m.r, m.f); let sum = 0, w = 0;
       for (let t = 0; t < X.NT; t++) {
-        if (!A.left[t] || !A.fitsSomewhere(t)) continue; const k2 = A.left[t];
+        if (!A.left[t] || !A.next(t) || !A.fitsSomewhere(t)) continue; const k2 = A.left[t];
         A.cur = t; A.leftN--; const n = X.rank(A, R, false); A.leftN++; A.cur = -1;
         let b = -Infinity; for (let i = 0; i < n; i++) if (R.v[i] > b) b = R.v[i];
         sum += k2 * b; w += k2;
@@ -28,11 +28,12 @@ function look2(k) {
     return pick;
   };
 }
-// A new random order of the tiles that are left.
+// A new random order of the tiles that are left; the last one is drawn first, so the river lies on top, the lake under it.
 function shuffled(S, rand) {
-  const b = []; for (let t = 0; t < X.NT; t++) for (let i = 0; i < S.left[t]; i++) b.push(t);
-  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)), x = b[i]; b[i] = b[j]; b[j] = x; }
-  return b;
+  const mix = (b) => { for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)), x = b[i]; b[i] = b[j]; b[j] = x; } return b; };
+  const b = []; for (let t = 0; t < X.NL; t++) for (let i = 0; i < S.left[t]; i++) b.push(t); mix(b); if (!S.rv) return b;
+  const r = []; for (let t = X.NL; t < X.NT; t++) if (t !== X.LAKE) for (let i = 0; i < S.left[t]; i++) r.push(t);
+  if (S.left[X.LAKE]) b.push(X.LAKE); return b.concat(mix(r));
 }
 // How good an end is for player p: the win, plus a little for the margin.
 function worth(S, p) { let o = -Infinity; for (let i = 0; i < S.n; i++) if (i !== p && S.score[i] > o) o = S.score[i]; const d = S.score[p] - o; return (d > 0 ? 1 : d === 0 ? 0.5 : 0) + d / 100; }

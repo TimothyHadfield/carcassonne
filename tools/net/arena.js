@@ -18,8 +18,8 @@ function game(players, seed, time, late) {
     if (time) { const d = performance.now() - t0; time[p].ms += d; time[p].n++; if (d > time[p].max) time[p].max = d; }
     if (players[p] !== X.hard && !legal(S, m)) throw new Error('illegal move from seat ' + p + ', seed ' + seed + ': ' + JSON.stringify(m));
     S.play(m.c, m.r, m.f);
-    if (ld && g.bag.length) {   // pick the tile now: swap a random one to the end
-      const draw = () => { const i = Math.floor(ld() * g.bag.length), l = g.bag.length - 1, x = g.bag[i]; g.bag[i] = g.bag[l]; g.bag[l] = x; };
+    if (ld && g.bag.length) {   // pick the tile now: swap a random one to the end (the river lies on top of the land, the lake under it)
+      const draw = () => { const l = g.bag.length - 1, lake = S.left[X.LAKE], many = !S.rv ? g.bag.length : Math.max(1, S.rv - lake), i = g.bag.length - many + Math.floor(ld() * many), x = g.bag[i]; g.bag[i] = g.bag[l]; g.bag[l] = x; };
       draw(); while (g.bag.length && !S.fitsSomewhere(g.bag[g.bag.length - 1])) { S.draw(g.bag.pop()); if (g.bag.length) draw(); }
     }
     X.nextTile(g);

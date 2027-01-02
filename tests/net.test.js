@@ -6,8 +6,8 @@ const E = require('../js/engine.js'), AI = require('../js/ai.js'), X = require('
 // ---- the fast rules are the site's rules: same scores after every move, same tiles, same move values as Hard
 {
   let worst = 0, missing = 0, scoreOff = 0, moves = 0, finals = 0, conv = 0;
-  for (let i = 0; i < 24; i++) {
-    const n = 2 + (i % 4), st = E.newGame({ players: n, seed: 7000 + i }), g = X.deal(n, 7000 + i), rand = E.rng(i), M = new X.Moves();
+  for (let i = 0; i < 48; i++) {   // the second half with the River
+    const n = 2 + (i % 4), river = i > 23, st = E.newGame({ players: n, seed: 7000 + i, river }), g = X.deal(n, 7000 + i, 0, river ? 'river' : ''), rand = E.rng(i), M = new X.Moves();
     while (!st.over) {
       const level = i % 3 === 0 ? 'random' : i % 3 === 1 ? 'hard' : 'medium';   // random games reach odd positions
       if (g.S.cur !== st.cur || g.S.turn !== st.turn || g.S.leftN !== st.bag.length) { scoreOff++; break; }
@@ -27,7 +27,7 @@ const E = require('../js/engine.js'), AI = require('../js/ai.js'), X = require('
     if (g.S.over && st.scores.every((v, p) => v === g.S.score[p])) finals++;
   }
   eq(scoreOff, 0, `same scores, meeples and tiles over ${moves} moves`);
-  eq(finals, 24, 'same final scores, farms included (24 games, 2-5 players)');
+  eq(finals, 48, 'same final scores, farms included (48 games, 2-5 players, half with the River)');
   eq(missing, 0, `same legal moves (${conv} positions)`);
   ok(worst < 1e-9, `same value for every move as the site's Hard (largest difference ${worst})`);
 }
@@ -64,7 +64,7 @@ const before = Tr.measure(raw, data), fitted = Tr.fit(raw, data, { steps: 60, ba
 ok(after.points < before.points && after.win < before.win, `trainer: learns (points off ${before.points} -> ${after.points}, win ${before.win} -> ${after.win})`);
 {
   const core = new Tr.Core(L); let worst = 0;
-  for (let i = 0; i < 100; i++) { const o = data.at[i], k = data.x[o], a = [], b = []; for (let j = 0; j < k; j++) { a.push(data.x[o + D.HEAD + 2 * j]); b.push(data.x[o + D.HEAD + 1 + 2 * j]); } net.fresh(); net.run(a, b, k, data.x.subarray(o + 1, o + 8)); core.one(fitted.w, data.x, o, null); worst = Math.max(worst, Math.abs(net.points - core.y0)); }
+  for (let i = 0; i < 100; i++) { const o = data.at[i], k = data.x[o], a = [], b = []; for (let j = 0; j < k; j++) { a.push(data.x[o + D.HEAD + 2 * j]); b.push(data.x[o + D.HEAD + 1 + 2 * j]); } net.fresh(); net.run(a, b, k, data.x.subarray(o + 1, o + 1 + C.TAB)); core.one(fitted.w, data.x, o, null); worst = Math.max(worst, Math.abs(net.points - core.y0)); }
   ok(worst < 1e-3, `the net answers the same in play as in training (off by ${worst.toExponential(1)})`);
 }
 
@@ -78,7 +78,15 @@ const peek = F.orderMatters(F.peeker(12), [11, 12], 4); ok(peek.changed >= 3, `p
   const other = E.clone(st); other.bag.reverse(); const a = JSON.stringify(X.fromSite(st)), b = JSON.stringify(X.fromSite(other));
   ok(a === b && JSON.stringify(st.bag) !== JSON.stringify(other.bag), 'a State made from a site game does not hold the order of the bag');
   const m = N.cut(net, 4, 1, 3)(X.fromSite(st), E.rng(4)), q = X.xy(m.c); E.applyMut(st, { type: 'place', x: q.x, y: q.y, r: m.r, fi: m.f }); ok(st.moves === 31, 'its move is legal in the site game');
+  const rv = E.newGame({ players: 2, seed: 8, river: true }), ro = E.clone(rv); ro.bag.reverse(); ok(JSON.stringify(X.fromSite(rv)) === JSON.stringify(X.fromSite(ro)), 'nor does one with the River');
   ok(X.fromSite(E.newGame({ players: 2, seed: 1, ic: true })) === null, 'rules it does not know: no State (the site keeps Hard there)');
+}
+// ---- The River: only river tiles are expected while there are any, and an old net plays the base game as before
+{
+  const g = X.deal(2, 77, 0, 'river'), r = X.rng(1), q = X.rng(2); let wrong = 0, seen = 0, legal = 0;
+  while (!g.S.over) { const S = g.S, want = new Set(); for (let t = 0; t < X.NT; t++) if (S.left[t] && S.next(t)) want.add(t); if (g.bag.length) { seen++; if (!want.has(g.bag[g.bag.length - 1])) wrong++; } const top = require('../tools/net/search.js').shuffled(S, r).slice(-S.rv); if (S.rv && top.some((t) => t < X.NL)) wrong++; const m = S.moves % 5 ? X.hard(S, q) : N.net2(net, 3, 3)(S); if (A.legal(S, m)) legal++; S.play(m.c, m.r, m.f); X.nextTile(g); }
+  ok(wrong === 0 && seen > 75 && legal === g.S.moves, `The River: its tiles come first, moves are legal (${legal} of ${g.S.moves})`);
+  const base = require('fs').readFileSync(require('path').join(__dirname, '../tools/net/base-net.json'), 'utf8'), wide = N.load(require('path').join(__dirname, '../tools/net/base-net.json')); ok(JSON.parse(base).w.length + 2 * 98 === wide.w.length && wide.L.P === 4 * 32 + C.GX, 'the base game\'s net gets the two new inputs');
 }
 // ---- the match
 {

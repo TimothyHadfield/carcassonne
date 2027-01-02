@@ -2,12 +2,12 @@
 // HOW MANY of each tile are left), so the order of the bag cannot get in.
 //
 // A position is judged right after player p's move. It is described as a list of its open features (every unfinished city,
-// road, monastery and farm), each packed into two whole numbers, plus 7 numbers about the whole table. With more than two
+// road, monastery and farm), each packed into two whole numbers, plus 8 numbers about the whole table. With more than two
 // players "the rival" is the strongest other player; the pilot trains 2 players only.
 'use strict';
 const X = require('./fast.js');
-const { Q, GM, GC, TS, CITY, ROAD, FIELD, CLOISTER, MAXG, ROT, D, N8 } = X;
-const KINDS = 4, FX = 37, GX = 23, LIST = 300;
+const { RIVER, Q, GM, GC, TS, CITY, ROAD, FIELD, CLOISTER, MAXG, ROT, D, N8 } = X;
+const KINDS = 4, FX = 37, GX = 25, LIST = 300, TAB = 8;   // TAB numbers about the table in g
 
 const cellOf = new Int32Array(MAXG), holes = new Int32Array(MAXG), minF = new Int32Array(MAXG), sumF = new Int32Array(MAXG), sOpp = new Int32Array(MAXG), sMe = new Int32Array(MAXG), sFree = new Int32Array(MAXG), cm = new Int32Array(MAXG);
 const fits = new Int16Array(256); let cstamp = 0, kstamp = 0;
@@ -25,7 +25,7 @@ function describe(S, p, a, b, g) {
   for (let i = 0; i < S.nG; i++) { holes[i] = 0; minF[i] = 99; sumF[i] = 0; sOpp[i] = 0; sMe[i] = 0; sFree[i] = 0; }
   const own = (q) => { let o = 0; for (let z = 0; z < n; z++) if (z !== p && G[q + GM + z] > o) o = G[q + GM + z]; return o; };
   for (let i = 0; i < S.nF; i++) {
-    const c = S.F[i], fc = fitCount(S, S.Fc[i]); let m = 0; cstamp++;
+    const c = S.F[i], fc = c === S.rc ? S.rv : fitCount(S, S.Fc[i]); let m = 0; cstamp++;
     for (let s = 0; s < 4; s++) {
       const v = cell[c + D[s]]; if (v <= 0) continue; const o = (v - 1) * TS, R = ROT[A[o] * 4 + A[o + 1]], os = (s + 2) & 3, road = R.side[os] === 2;
       for (let j = road ? 0 : 1; j < (road ? 3 : 2); j++) {
@@ -42,6 +42,7 @@ function describe(S, p, a, b, g) {
   let opp = -1; for (let z = 0; z < n; z++) if (z !== p && (opp < 0 || S.score[z] > S.score[opp])) opp = z;
   for (let gr = 0; gr < S.nG; gr++) {
     const q = gr * Q; if (G[q] !== gr || G[q + 4]) continue;
+    if (G[q + 1] === RIVER) continue;
     const ty = G[q + 1], me = G[q + GM + p], op = own(q); let open = G[q + 2], tiles = G[q + 5], h = holes[gr], mn = minF[gr], sm = sumF[gr], fin = 0, und = 0, lik = 0;
     if (ty === CLOISTER) {
       if (!me && !op) continue; const c = G[q + 19]; open = 0; h = 0; mn = 99; sm = 0;
@@ -53,7 +54,7 @@ function describe(S, p, a, b, g) {
     a[k] = (ty - 1) | cap(me, 3) << 2 | cap(op, 3) << 4 | cap(open, 15) << 6 | cap(h, 7) << 10 | cap(tiles, 15) << 13 | cap(G[q + 3], 7) << 17 | cap(mn, 15) << 20;
     b[k++] = (h ? cap(Math.round(sm / h), 31) : 0) | cap(sOpp[gr], 3) << 5 | cap(sMe[gr], 3) << 7 | cap(sFree[gr], 3) << 9 | cap(fin, 7) << 11 | cap(und, 7) << 14 | cap(Math.round(lik * 8), 31) << 17;
   }
-  g[0] = S.score[p]; g[1] = S.score[opp]; g[2] = S.leftN; g[3] = S.meeples[p]; g[4] = S.meeples[opp]; g[5] = S.nF; g[6] = S.n;
+  g[0] = S.score[p]; g[1] = S.score[opp]; g[2] = S.leftN; g[3] = S.meeples[p]; g[4] = S.meeples[opp]; g[5] = S.nF; g[6] = S.n; g[7] = S.rv;
   return k;
 }
 
@@ -77,6 +78,6 @@ function expand(a, b, left, x) {
 // The table numbers -> GX inputs. ev = the sum of the features' last value (x[36]).
 function table(g, ev, x) {
   x.fill(0, 0, GX); x[0] = (g[0] - g[1]) / 30; x[1] = g[0] / 100; x[2] = g[1] / 100; x[3] = g[2] / 71; x[4] = g[2] < 24 ? 1 - g[2] / 24 : 0;
-  x[5 + cap(g[3], 7)] = 1; x[13 + cap(g[4], 7)] = 1; x[21] = ev; x[22] = g[5] / 40;
+  x[5 + cap(g[3], 7)] = 1; x[13 + cap(g[4], 7)] = 1; x[21] = ev; x[22] = g[5] / 40; if (g[7]) { x[23] = g[7] / 11; x[24] = 1; }   // river tiles left
 }
-module.exports = { describe, newBag, expand, table, FX, GX, KINDS, LIST };
+module.exports = { TAB, describe, newBag, expand, table, FX, GX, KINDS, LIST };

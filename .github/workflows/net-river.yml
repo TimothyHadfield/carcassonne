@@ -1,0 +1,45 @@
+# Training for 2 players with The River (docs/river-plan.md): rounds 1-6, starting from the base game's net.
+# Start it ONCE: push a branch named net-river/<name>. net-river/small-... is a rehearsal with tiny sizes.
+name: net-river
+
+on:
+  push:
+    branches: ['net-river/**']
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/net.test.js
+  r1:
+    needs: tests
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 1, first: 1, rules: river, atonce: 18, parts: '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]', data: 'data-1-*' }
+  r2:
+    needs: r1
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 2, first: 1, rules: river, atonce: 18, parts: '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]', data: 'data-{1,2}-*' }
+  r3:
+    needs: r2
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 3, first: 1, rules: river, atonce: 18, parts: '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]', data: 'data-{1,2,3}-*' }
+  r4:
+    needs: r3
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 4, first: 1, rules: river, atonce: 18, parts: '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]', data: 'data-{2,3,4}-*' }
+  r5:
+    needs: r4
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 5, first: 1, rules: river, atonce: 18, parts: '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]', data: 'data-{3,4,5}-*' }
+  r6:
+    needs: r5
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 6, first: 1, rules: river, atonce: 18, parts: '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]', data: 'data-{4,5,6}-*' }

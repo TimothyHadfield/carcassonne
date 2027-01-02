@@ -7,10 +7,10 @@
 'use strict';
 const fs = require('fs'), X = require('./fast.js'), C = require('./encode.js'), N = require('./net.js'), S = require('./search.js');
 const { stream } = require('./arena.js');
-const HEAD = 10;   // a record: count, 7 table numbers, win share and final margin (as floats), then two numbers a feature
+const TAB = C.TAB, HEAD = TAB + 3;   // a record: count, TAB table numbers, win share and final margin (as floats), then two numbers a feature
 const LAMBDA = 0.8, TEMP = 0.01, KEEP = 0.3;
 const fbuf = new Float32Array(1), ibuf = new Int32Array(fbuf.buffer), bits = (v) => { fbuf[0] = v; return ibuf[0]; };
-const HM = new X.Moves(), a = new Int32Array(C.LIST), b = new Int32Array(C.LIST), g7 = new Int32Array(7);
+const HM = new X.Moves(), a = new Int32Array(C.LIST), b = new Int32Array(C.LIST), g7 = new Int32Array(TAB);
 
 function gameRecords(net, seed, out) {
   const g = X.deal(2, seed), st = g.S, r = stream(seed, 9), mix = r() < 0.25 ? 0 : Math.floor(r() * 46), style = r(), seq = [];
@@ -34,7 +34,7 @@ function gameRecords(net, seed, out) {
   const d = st.score[0] - st.score[1]; let w = d > 0 ? 1 : d === 0 ? 0.5 : 0, t = d;   // from seat 0
   for (let i = seq.length - 1; i >= 0; i--) {
     const q = seq[i], flip = q.p === 1;
-    q.rec[8] = bits(flip ? 1 - w : w); q.rec[9] = bits(flip ? -t : t);
+    q.rec[TAB + 1] = bits(flip ? 1 - w : w); q.rec[TAB + 2] = bits(flip ? -t : t);
     if (r() < KEEP) out.push(q.rec);
     if (q.v) { w = LAMBDA * w + (1 - LAMBDA) * (flip ? 1 - q.v[0] : q.v[0]); t = LAMBDA * t + (1 - LAMBDA) * (flip ? -q.v[1] : q.v[1]); }
   }

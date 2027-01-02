@@ -1,4 +1,4 @@
-# One practice round: 10 short jobs play, 1 job learns. Called by net-train.yml.
+# One practice round: short jobs play, 1 job learns. Called by net-train.yml and net-river.yml.
 name: net-round
 
 on:
@@ -7,6 +7,18 @@ on:
       round:
         required: true
         type: number
+      rules:   # '' or river
+        type: string
+        default: ''
+      first:   # the first round of this training
+        type: number
+        default: 0
+      parts:
+        type: string
+        default: '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]'
+      atonce:
+        type: number
+        default: 6
       data:   # the practice games of this round and the two before
         required: true
         type: string
@@ -16,28 +28,29 @@ permissions:
 
 # a branch named net-train/small-... is a rehearsal with tiny sizes
 env:
-  PILOT: ${{ startsWith(github.ref_name, 'net-train/small') && 'small' || '' }}
+  PILOT: ${{ (startsWith(github.ref_name, 'net-train/small') || startsWith(github.ref_name, 'net-river/small')) && 'small' || '' }}
+  RULES: ${{ inputs.rules }}
 
 jobs:
   play:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
-      max-parallel: 6
+      max-parallel: ${{ inputs.atonce }}
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        part: ${{ fromJSON(inputs.parts) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - uses: actions/download-artifact@v4
-        if: inputs.round > 0
+        if: inputs.round > inputs.first
         with:
           pattern: net-*
           path: in
       # one artifact alone is unpacked without its own folder
-      - run: if [ -f in/net.json ]; then mkdir in/net-0; mv in/net.json in/report.json in/net-0/; fi
+      - run: if [ -f in/net.json ]; then mkdir in/net-$((${{ inputs.round }} - 1)); mv in/net.json in/report.json in/net-$((${{ inputs.round }} - 1))/; fi
       - run: node tools/net/round.js play ${{ inputs.round }} ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         with:
@@ -56,10 +69,11 @@ jobs:
         with:
           node-version: '24'
       - uses: actions/download-artifact@v4
+        if: inputs.round > inputs.first
         with:
           pattern: net-*
           path: in
-      - run: if [ -f in/net.json ]; then mkdir in/net-0; mv in/net.json in/report.json in/net-0/; fi
+      - run: if [ -f in/net.json ]; then mkdir in/net-$((${{ inputs.round }} - 1)); mv in/net.json in/report.json in/net-$((${{ inputs.round }} - 1))/; fi
       - uses: actions/download-artifact@v4
         with:
           pattern: ${{ inputs.data }}

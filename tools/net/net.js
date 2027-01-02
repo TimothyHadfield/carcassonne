@@ -17,7 +17,7 @@ class Net {
   constructor(f) {   // f: { h1, h2, h3, w } with w a plain list or Float32Array
     this.L = layout(f.h1, f.h2, f.h3); this.w = Float32Array.from(f.w); if (this.w.length !== this.L.size) throw new Error('weights do not match the size');
     this.x = new Float32Array(FX); this.a1 = new Float32Array(f.h1); this.p = new Float32Array(this.L.P); this.h = new Float32Array(f.h3); this.t = new Float32Array(GX);
-    this.a = new Int32Array(LIST); this.b = new Int32Array(LIST); this.g = new Int32Array(7);
+    this.a = new Int32Array(LIST); this.b = new Int32Array(LIST); this.g = new Int32Array(C.TAB);
     this.memo = new Map(); this.out = new Float32Array(MEMO * (f.h2 + 2)); this.points = 0; this.win = 0;
   }
   fresh() { this.memo.clear(); C.newBag(); }   // once per decision: tiles left are the same for all its moves
@@ -66,11 +66,11 @@ function net2(net, k, j) {
     for (const m of L) {
       B1.copy(S).play(m.c, m.r, m.f); let sum = 0, w = 0;
       for (let t = 0; t < X.NT; t++) {
-        const many = B1.left[t]; if (!many || !B1.fitsSomewhere(t)) continue;
-        B1.left[t]--; B1.leftN--; B1.cur = t; const n = X.rank(B1, M2, false), ix = []; for (let i = 0; i < n; i++) ix.push(i);
+        const many = B1.left[t]; if (!many || !B1.next(t) || !B1.fitsSomewhere(t)) continue;
+        const rv = B1.rv; B1.left[t]--; B1.leftN--; if (t >= X.NL) B1.rv--; B1.cur = t; const n = X.rank(B1, M2, false), ix = []; for (let i = 0; i < n; i++) ix.push(i);
         ix.sort((x, y) => M2.v[y] - M2.v[x]); net.fresh(); let b = -Infinity;
         for (let i = 0; i < n && i < j; i++) { const q = ix[i]; B2.copy(B1).play(M2.c[q], M2.r[q], M2.f[q]); const v = net.value(B2, B1.turn); if (v > b) b = v; }
-        B1.left[t]++; B1.leftN++; B1.cur = -1; sum += many * b; w += many;
+        B1.left[t]++; B1.leftN++; B1.rv = rv; B1.cur = -1; sum += many * b; w += many;
       }
       if (!w) continue; if (sum / w < lo) { lo = sum / w; pick = m; }
     }
@@ -84,7 +84,7 @@ function net2(net, k, j) {
 // chance with a spread that shrinks as the tiles run out (20 points at the start; the constants are guesses, never tuned).
 // It answers the same question as a Net, so `cut` with it shows what the look-ahead gives by itself.
 class HardJudge {
-  constructor() { this.a = new Int32Array(LIST); this.b = new Int32Array(LIST); this.g = new Int32Array(7); this.x = new Float32Array(FX); }
+  constructor() { this.a = new Int32Array(LIST); this.b = new Int32Array(LIST); this.g = new Int32Array(C.TAB); this.x = new Float32Array(FX); }
   fresh() { C.newBag(); }
   value(S, p) {
     if (S.leftN === 0 && S.cur < 0) { END.copy(S).finish(); return worth(END, p); }
@@ -111,6 +111,13 @@ function cut(net, k, first, d) {
     return L[0].m;
   };
 }
-const load = (file) => new Net(JSON.parse(require('fs').readFileSync(file, 'utf8')));
+// A net from before the river's two table numbers gets them with weight 0: it plays the base game exactly as it did.
+const OLD_GX = 23;
+function widen(f) {
+  const L = layout(f.h1, f.h2, f.h3), gone = GX - OLD_GX; if (f.w.length !== L.size - gone * (f.h3 + 2)) return f;
+  const at = L.w3 + L.P * f.h3 - gone * f.h3, zero = (n) => new Array(n).fill(0), w = Array.from(f.w); return { ...f, w: [...w.slice(0, at), ...zero(gone * f.h3), ...w.slice(at), ...zero(gone * 2)] };
+}
+const read = (file) => widen(JSON.parse(require('fs').readFileSync(file, 'utf8')));
+const load = (file) => new Net(read(file));
 const save = (net, info) => JSON.stringify({ h1: net.L.h1, h2: net.L.h2, h3: net.L.h3, info, w: Array.from(net.w, (v) => +v.toPrecision(6)) });
-module.exports = { Net, HardJudge, layout, rankNet, net1, net2, cut, load, save, MARGIN };
+module.exports = { Net, HardJudge, layout, rankNet, net1, net2, cut, load, read, widen, save, MARGIN };

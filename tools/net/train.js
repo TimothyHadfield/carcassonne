@@ -3,7 +3,7 @@
 'use strict';
 const { Worker, isMainThread, workerData } = require('worker_threads');
 const X = require('./fast.js'), C = require('./encode.js'), N = require('./net.js'), D = require('./data.js');
-const { FX, GX, KINDS, LIST } = C, HEAD = D.HEAD;
+const { FX, GX, KINDS, LIST, TAB } = C, HEAD = D.HEAD;
 
 function start(h1, h2, h3, seed) {   // fresh weights; the two answers start at zero
   const L = N.layout(h1, h2, h3), w = new Float32Array(L.size), r = X.rng(seed), gauss = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(6.283185307 * r());
@@ -13,10 +13,10 @@ function start(h1, h2, h3, seed) {   // fresh weights; the two answers start at 
 }
 // Forward and backward for one record; adds to grad, returns the two losses. Pass grad = null to only measure.
 class Core {
-  constructor(L) { this.L = L; this.xs = new Float32Array(LIST * FX); this.a1 = new Float32Array(LIST * L.h1); this.o2 = new Float32Array(LIST * L.h2); this.ty = new Int32Array(LIST); this.p = new Float32Array(L.P); this.dp = new Float32Array(L.P); this.h = new Float32Array(L.h3); this.dh = new Float32Array(L.h3); this.d1 = new Float32Array(L.h1); this.t = new Float32Array(GX); this.g = new Int32Array(7); this.f = new Float32Array(1); this.i = new Int32Array(this.f.buffer); }
+  constructor(L) { this.L = L; this.xs = new Float32Array(LIST * FX); this.a1 = new Float32Array(LIST * L.h1); this.o2 = new Float32Array(LIST * L.h2); this.ty = new Int32Array(LIST); this.p = new Float32Array(L.P); this.dp = new Float32Array(L.P); this.h = new Float32Array(L.h3); this.dh = new Float32Array(L.h3); this.d1 = new Float32Array(L.h1); this.t = new Float32Array(GX); this.g = new Int32Array(TAB); this.f = new Float32Array(1); this.i = new Int32Array(this.f.buffer); }
   one(w, data, at, grad) {
     const { L, xs, a1, o2, ty, p, dp, h, dh, d1, g } = this, { h1, h2, h3, P } = L, k = data[at]; let ev = 0;
-    for (let i = 0; i < 7; i++) g[i] = data[at + 1 + i]; this.i[0] = data[at + 8]; const tw = this.f[0]; this.i[0] = data[at + 9]; const tm = (this.f[0] - (g[0] - g[1])) / N.MARGIN;
+    for (let i = 0; i < TAB; i++) g[i] = data[at + 1 + i]; this.i[0] = data[at + TAB + 1]; const tw = this.f[0]; this.i[0] = data[at + TAB + 2]; const tm = (this.f[0] - (g[0] - g[1])) / N.MARGIN;
     p.fill(0); xs.fill(0, 0, k * FX); a1.fill(0, 0, k * h1);
     for (let q = 0; q < k; q++) {
       const xo = q * FX, ao = q * h1, oo = q * h2, t = ty[q] = C.expand(data[at + HEAD + 2 * q], data[at + HEAD + 2 * q + 1], g[2], this.sub(q)); ev += xs[xo + 36];
@@ -69,7 +69,7 @@ function fit(net, data, o) {
 // Average miss in points and log loss of the win chance on positions it never saw; "guess" = always 50% / the score as it stands.
 function measure(net, data) {
   const core = new Core(N.layout(net.h1, net.h2, net.h3)); let a = 0, b = 0, g0 = 0;
-  for (let i = 0; i < data.n; i++) { core.one(net.w, data.x, data.at[i], null); a += core.lm; b += core.lw; const o = data.at[i]; core.i[0] = data.x[o + 9]; g0 += (core.f[0] - (data.x[o + 1] - data.x[o + 2])) ** 2; }
+  for (let i = 0; i < data.n; i++) { core.one(net.w, data.x, data.at[i], null); a += core.lm; b += core.lw; const o = data.at[i]; core.i[0] = data.x[o + TAB + 2]; g0 += (core.f[0] - (data.x[o + 1] - data.x[o + 2])) ** 2; }
   return { n: data.n, points: +(Math.sqrt(a / data.n) * N.MARGIN).toFixed(3), win: +(b / data.n).toFixed(4), pointsGuess: +Math.sqrt(g0 / data.n).toFixed(3) };
 }
 module.exports = { start, Core, fit, measure };
