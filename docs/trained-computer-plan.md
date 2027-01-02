@@ -18,8 +18,8 @@ Branch `trained-computer`, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt
 | Rehearsal with tiny sizes | 53286781606, 53288269417 | all 11 training rounds and the final's step ran through on GitHub. **Hint, not evidence:** even the rehearsal's barely trained net (3,000 games, then next to nothing) won 80% of 48 games (69 to 92) against halving-16x6, on rehearsal seeds |
 | Auditor | 2027-01-02 | **GO WITH CHANGES**, all written in below |
 | Training (rounds 0-10) | 53291405633 | **done**, all 122 jobs fine, 18.4 job-hours (about 22 with everything before it). The net alone (one move deep, no look-ahead) against Hard, 400 games: round 0 96.5%, round 3 98.3%, round 10 99.0% (98.0 to 100). **The growth is fading:** against itself three rounds earlier 71.5% (round 3), 63.6, 62.3, 57.4, 54.5, 52.9, 54.0, 52.3% (round 10, 47.8 to 56.7) |
-| dev | branch `net-run/dev` | started 2027-01-02, after the training was read |
-| final | not started | see Launch |
+| dev | 53323942996 | **done**, read once, 300 games each against `halving-16x6` (about 265 ms a move): net1 94.0% (91.4 to 96.6, 3.4 ms a move), net2-12x16 95.7% (93.5 to 97.9, 150 ms), cut-8x40x2 97.5% (95.8 to 99.2, 227 ms), cut-8x28x8 95.8% (93.5 to 98.2, 219 ms). Not counted. **Chosen by the rule: `net2-12x16`** (all are within the time limit; it is within 2 points of the best and the fastest of those) |
+| final | branch `net-run/final` | started 2027-01-02 with `net2-12x16`; the bar (lower bound above 55%) has been in this file since 62184e8, before the training ended |
 | growth (round 10 vs round 3) | not started | after the final |
 | Look-ahead on the site as level Expert | main, pwa 34 | **live**: `halving-16x6` on the site; its own bars passed (`docs/expert-level.md` on main); not part of the pilot |
 
