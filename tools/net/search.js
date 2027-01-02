@@ -50,4 +50,16 @@ function roll(k, games) {
     let j = 0; for (let i = 1; i < L.length; i++) if (sum[i] > sum[j]) j = i; return L[j];
   };
 }
-module.exports = { best, look2, roll, shuffled, worth, playOut };
+// The same idea with the games spent better: 16 moves get 6 games each, the better half 12 more, then 24, then 48
+// (k = 16, first = 6: 384 games a move, as many as roll(8, 48)).
+function halving(k, first) {
+  return (S, rand) => {
+    let L = best(S, k).map((m) => ({ m, s: 0 })), n = first;
+    while (L.length > 1) {
+      for (let g = 0; g < n; g++) { const bag = shuffled(S, rand); for (const q of L) { A.copy(S).play(q.m.c, q.m.r, q.m.f); q.s += worth(playOut(A, bag, rand), S.turn); } }
+      L.sort((a, b) => b.s - a.s); L = L.slice(0, Math.ceil(L.length / 2)); n *= 2;
+    }
+    return L[0].m;
+  };
+}
+module.exports = { best, look2, roll, halving, shuffled, worth, playOut };
