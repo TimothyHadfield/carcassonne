@@ -1,0 +1,81 @@
+name: expert check
+# The Expert level on GitHub, never on the site. Push to a branch:
+#   expert-bars/...   its matches against Hard (tools/expert-arena.js), 3 computers
+#   expert-check/...  all tests of the repo, each group on its own computer, and its thinking time
+on:
+  push:
+    branches: ['expert-bars/**', 'expert-check/**']
+permissions:
+  contents: read
+jobs:
+  bars:
+    if: startsWith(github.ref_name, 'expert-bars/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node tests/expert.test.js
+      - name: 300 games a table size, and 200 with a third of the thinking (what a slow phone gets)
+        run: |
+          set -e
+          mkdir out
+          for j in 0 1 2 3; do
+            ( k=$(( ${{ matrix.part }} * 4 + j ))
+              for n in 2 3 4 5; do node tools/expert-arena.js $n 300 $k 12; done > out/bars-$k.txt
+              node tools/expert-arena.js 2 200 $k 12 2 >> out/bars-$k.txt ) &
+            pids="$pids $!"
+          done
+          for p in $pids; do wait $p; done
+      - uses: actions/upload-artifact@v4
+        with: { name: 'bars-${{ matrix.part }}', path: out, retention-days: 30 }
+  bars-read:
+    needs: bars
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { path: all, merge-multiple: true }
+      - run: node tools/expert-arena.js read all/*.txt | tee -a "$GITHUB_STEP_SUMMARY"
+
+  check:
+    if: startsWith(github.ref_name, 'expert-check/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - { name: unit, run: 'for t in engine.test.js odds.test.js tb.test.js improve.test.js expert.test.js online.test.mjs; do node tests/$t || exit 1; done' }
+          - { name: faults, run: 'node tools/expert-faults.js' }
+          - { name: expert-phone, browser: 1, run: 'ONLY=phone node tests/expert.ui.mjs shots' }
+          - { name: expert-laptop, browser: 1, run: 'ONLY=laptop node tests/expert.ui.mjs shots' }
+          - { name: time, browser: 1, run: 'node tests/expert-time.mjs' }
+          - { name: time-slowed, browser: 1, run: 'sudo systemd-run --scope -q -p CPUQuota=25% --uid=$(id -u) --setenv=HOME=$HOME --setenv=PATH=$PATH node tests/expert-time.mjs' }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - if: matrix.browser
+        name: Browsers
+        run: |
+          mkdir -p ~/.claude/tools && cd ~/.claude/tools && npm init -y >/dev/null && npm i playwright >/dev/null
+          npx playwright install --with-deps chromium webkit >/dev/null
+      - name: Run
+        run: |
+          set -o pipefail
+          mkdir -p shots
+          (${{ matrix.run }}) 2>&1 | tee report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'check-${{ matrix.name }}', path: "report.txt\nshots", retention-days: 14 }
