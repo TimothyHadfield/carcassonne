@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         part: [0, 1, 2]
     steps:
@@ -51,7 +52,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 2
       matrix:
         include:
           - { name: unit, run: 'for t in engine.test.js odds.test.js tb.test.js improve.test.js expert.test.js online.test.mjs; do node tests/$t || exit 1; done' }

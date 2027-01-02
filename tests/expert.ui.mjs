@@ -42,28 +42,32 @@ const spy = () => {
 for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['laptop', 'chromium', 1280, 800]]) {
   if (process.env.ONLY && process.env.ONLY !== name) continue;
   down = noWorker = false;
-  const b = await pw[engine].launch(), c = await b.newContext({ viewport: { width, height }, hasTouch: name === 'phone' }), p = await c.newPage(), errs = [];
-  p.on('pageerror', (e) => errs.push(e.message)); p.setDefaultTimeout(30000);
+  const b = await pw[engine].launch(), errs = []; let c, p;
+  const open = async () => {   // a new visitor
+    c = await b.newContext({ viewport: { width, height }, hasTouch: name === 'phone' }); p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.setDefaultTimeout(30000);
+    await c.addInitScript(spy); await c.addInitScript(() => { try { localStorage.setItem('coach-offer:carc-first', '1'); } catch (e) { /* blocked */ } });
+    await p.goto(URL_); await until(() => window.CarcApp && CarcApp.state.game); await p.evaluate(() => navigator.serviceWorker.ready.then(() => 1)); await shut();
+  };
   const t = (s) => `${name}: ${s}`, shot = async (n) => { if (shots) await p.screenshot({ path: join(shots, `expert-${n}-${name}.png`) }); };
   const st = () => p.evaluate(() => { const g = CarcApp.state.game; return { moves: g.st.moves, turn: g.st.turn, seats: g.seats, over: g.st.over, status: document.getElementById('status').textContent, asked: window.__asked.filter((q) => !q.m.load).length, made: window.__made, killed: window.__killed }; });
   const until = (f, a) => p.waitForFunction(f, a, { timeout: 60000, polling: 50 });
   const tab = (x) => p.click(`nav [data-tab="${x}"], [data-tab="${x}"]`);
   const mine = () => p.evaluate(() => { const s = CarcApp.state.game.st, a = CarcAI.choose(s, 'medium'); CarcApp.submit(a); });   // my move, made for me
   const myTurn = () => until(() => CarcApp.isHumanTurn() || CarcApp.state.game.st.over);
+  const seen = (q) => p.evaluate((q) => document.querySelector(q).scrollIntoView({ block: 'start' }), q);
   const shut = () => p.evaluate(() => { if (window.COACH && COACH.closeOffer) COACH.closeOffer(); });
   const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#settings .seg, #settings .seat, #settings .set-row')].filter((x) => x.offsetParent).every((x) => { const r = x.getBoundingClientRect(), q = x.closest('.card').getBoundingClientRect(); return r.right <= q.right && r.left >= q.left; }) && [...document.querySelectorAll('#settings .seg button')].every((x) => x.scrollWidth <= x.clientWidth + 1 && x.getBoundingClientRect().height < 48));
-  await c.addInitScript(spy); await c.addInitScript(() => { try { localStorage.setItem('coach-offer:carc-first', '1'); } catch (e) { /* blocked */ } });
-  await p.goto(URL_); await until(() => window.CarcApp && CarcApp.state.game); await p.evaluate(() => navigator.serviceWorker.ready.then(() => 1)); await shut();
+  await open();
   ok(t('no Expert worker before it is needed'), (await st()).made === 0);
 
   // 1. Settings
   await tab('settings'); await p.click('[data-seg="seat1"] [data-v="expert"]');
   const view = () => p.evaluate(() => ({ seat: CarcApp.state.set.seats[1], off: [...document.querySelectorAll('#settings .card:nth-of-type(3) button[data-sw], #settings .card:nth-of-type(3) .seg button')].filter((x) => x.disabled).length, all: [...document.querySelectorAll('#settings .card:nth-of-type(3) button[data-sw], #settings .card:nth-of-type(3) .seg button')].length, ex: document.querySelector('[data-seg="seat1"] [data-v="expert"]').disabled, notes: (document.getElementById('settings').textContent.match(/Expert plays the base rules only/g) || []).length, room: document.getElementById('net-create').disabled, says: /Expert doesn't play online/.test(document.getElementById('settings').textContent) }));
   const on = await view(); ok(t('Expert seated: every rule it can\'t play is off, with one line why; no online room'), on.seat === 'expert' && on.all >= 10 && on.off === on.all && !on.ex && on.notes === 1 && on.room && on.says, on);
-  ok(t('the seat row fits'), await fits()); await p.evaluate(() => document.getElementById('view-settings').scrollTo(0, 0)); await shot('settings');
+  ok(t('the seat row fits'), await fits()); await seen('#settings .set-sec'); await shot('settings'); await seen('#settings .card:nth-of-type(3)'); await shot('rules'); await seen('#settings .set-sec');
   if (name === 'phone') { await p.setViewportSize({ width: 320, height: 568 }); await p.waitForTimeout(200); ok('320 wide: the seat row fits', await fits()); await shot('settings-320'); await p.setViewportSize({ width, height }); await p.waitForTimeout(200); }
   await p.click('[data-seg="seat1"] [data-v="hard"]'); await p.click('[data-sw="river"]');
-  const riv = await view(); ok(t('River on: Expert can\'t be chosen, with one line why; the rules are free'), riv.ex && riv.notes === 1 && riv.off === 0 && !riv.room, riv); await shot('river');
+  const riv = await view(); ok(t('River on: Expert can\'t be chosen, with one line why; the rules are free'), riv.ex && riv.notes === 1 && riv.off === 0 && !riv.room, riv); await seen('#settings .set-sec'); await shot('river');
   await p.click('[data-sw="river"]'); await p.click('[data-seg="seat1"] [data-v="expert"]');
 
   // 2. a game
@@ -87,8 +91,8 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   // 4. changes while it thinks (answers held back 2.5 s)
   const hold = async () => { await myTurn(); await p.evaluate(() => { window.__slow = 2500; }); await mine(); await p.waitForTimeout(400); return st(); };
   let a = await hold(); await p.click('#btn-undo'); await p.waitForTimeout(3200); let z = await st();
-  ok(t('undo while it thinks: back to my turn, the thought is dropped, no late move'), a.status === 'Expert is placing…' && z.moves === a.moves - 1 && z.turn === 0 && z.killed > a.killed - 1 && await p.evaluate(() => CarcApp.isHumanTurn()), { a: a.moves, z: z.moves });
-  a = await hold(); await tab('settings'); await p.waitForTimeout(3000); await tab('play'); z = await st(); ok(t('another tab while it thinks: its move is there on the way back'), z.moves === a.moves + 1, { a: a.moves, z: z.moves });
+  ok(t('undo while it thinks: back to my turn, the thought is dropped, no late move'), a.status === 'Expert is placing…' && z.moves === a.moves - 1 && z.turn === 0 && z.killed > a.killed && await p.evaluate(() => CarcApp.isHumanTurn()), { a: a.moves, z: z.moves });
+  a = await hold(); await tab('settings'); await until((m) => CarcApp.state.game.st.moves > m, a.moves); const there = await p.evaluate(() => CarcApp.state.tab); await tab('play'); z = await st(); ok(t('another tab while it thinks: its move is there on the way back'), there === 'settings' && z.moves === a.moves + 1, { a: a.moves, z: z.moves });
   a = await hold(); await p.evaluate(() => CarcApp.newGame()); const fresh = await p.evaluate(() => CarcApp.state.game.gid); await p.waitForTimeout(600); const q0 = await p.evaluate(() => CarcApp.state.game.st.moves); await p.waitForTimeout(3200); z = await st();
   ok(t('new game while it thinks: the old thought never lands in it'), await p.evaluate((f) => CarcApp.state.game.gid === f, fresh) && q0 === 0 && z.moves <= 1 && z.killed > a.killed, { q0, z: z.moves });
   await p.evaluate(() => { window.__slow = 0; }); a = await hold(); await p.reload(); await until(() => window.CarcApp && CarcApp.state.game); await shut(); await until((m) => CarcApp.state.game.st.moves > m, a.moves); ok(t('reload while it thinks: it thinks again and plays'), true);
@@ -109,15 +113,15 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
 
   // 6. the Daily, a whole game, no internet
   await p.evaluate(() => CarcApp.newGame('daily')); ok(t('the Daily game is against Hard'), (await st()).seats.join() === 'you,hard');
-  await p.reload(); await until(() => window.CarcApp && CarcApp.state.game); await p.waitForTimeout(2500);
   await p.evaluate(() => { CarcApp.state.set.seats = ['you', 'expert', 'expert']; CarcApp.newGame(); }); await myTurn(); await p.waitForTimeout(700); await shot('three'); ok(t('two Experts at the table have different names'), new Set(await p.$$eval('#players .pchip', (x) => x.map((q) => q.textContent.replace(/\d+/g, '')))).size >= 2);
-  down = true; await p.reload(); await until(() => window.CarcApp && CarcApp.state.game); await shut();
+  // a new visitor who has never met the Expert, then no internet
+  await c.close(); await open(); await p.waitForTimeout(1500); down = true; await p.reload(); await until(() => window.CarcApp && CarcApp.state.game); await shut();
   await p.evaluate(() => { CarcApp.state.set.seats = ['you', 'expert']; CarcApp.newGame(); });
   for (let i = 0; i < 90; i++) { await myTurn(); if ((await st()).over) break; await mine(); }
   z = await st(); ok(t('a whole game without internet'), z.over && z.moves >= 69 && z.made <= 2, { moves: z.moves, asked: z.asked });
   await p.waitForSelector('#sheet:visible'); await p.waitForTimeout(1200); await shot('result');
-  const rec = await p.evaluate(() => { const g = CarcApp.state.game, top = Math.max(...g.st.scores), l = Profile.log()[0] || {}; return { rec: g.recorded, log: JSON.stringify(l).slice(0, 300), won: g.st.scores[0] === top }; });
-  ok(t('it is kept as a game against Expert'), rec.rec && /expert/.test(rec.log), rec);
+  const rec = await p.evaluate(() => { const g = CarcApp.state.game, top = Math.max(...g.st.scores), l = Profile.log().find((x) => x.sc === g.st.scores[0] && x.os && x.os[0] === g.st.scores[1]) || {}; return { rec: g.recorded, level: l.l, r: l.r, me: g.st.scores[0], it: g.st.scores[1], top }; });
+  ok(t('it is kept as a game against Expert'), rec.rec && rec.level === 'expert' && rec.r === (rec.me > rec.it ? 'w' : rec.me < rec.it ? 'l' : 'd'), rec);
   down = false; ok(t('no page errors'), !errs.length, errs);
   await b.close();
 }

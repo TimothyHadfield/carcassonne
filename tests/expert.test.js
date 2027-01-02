@@ -2,6 +2,7 @@
 // happens when its worker fails. Run: node tests/expert.test.js
 // SEARCH=<copy of js/expert-search.js> and PAGE=<copy of js/expert.js> test broken copies (tools/expert-faults.js).
 'use strict';
+let finished = false; process.on('exit', () => { if (!finished) { console.log('  FAIL: stopped before the end'); process.exitCode = 1; } });   // (a promise nobody settles ends node quietly)
 const path = require('path'), { ok, eq, done } = require('./helpers');
 const E = require('../js/engine.js'), AI = require('../js/ai.js');
 const R = require(process.env.SEARCH ? path.resolve(process.env.SEARCH) : '../js/expert-search.js'), X = require(process.env.PAGE ? path.resolve(process.env.PAGE) : '../js/expert.js');
@@ -49,6 +50,7 @@ const mid = (seed, k, n) => { const st = E.newGame({ players: n || 2, seed }), r
   ok(full >= 3, `a full think is 384 games (${full} positions)`);
   // the clock: a slow device plays fewer games, and is not late
   const t0 = performance.now(), a = R.think(X.table(mid(7, 4)), 3, 60), took = performance.now() - t0; ok(a.played < 384 && took < 700, `the clock stops it (${a.played} games, ${took.toFixed(0)} ms for a limit of 60)`);
+  eq(R.think(X.table(mid(7, 4)), 3, 1).played, 16, 'out of time: it stops after the first round of games');
   // it sees the last move of the game through: of all moves it takes one with the best final result
   let right = 0; for (let s = 0; s < 6; s++) { const q = mid(40 + s, 70); if (q.over || q.bag.length) { right++; continue; } const me = q.turn, end = (m) => { const e = E.apply(q, m); return e.scores[me] - e.scores[1 - me]; }, top = Math.max(...AI.rankMoves(q, me, 'hard').slice(0, 16).map((m) => end({ type: 'place', x: m.x, y: m.y, r: m.r, fi: m.fi }))); if (end(X.action(q, R.think(X.table(q), 1, 0))) >= top) right++; }
   eq(right, 6, 'the last tile goes where it scores most');
@@ -76,5 +78,5 @@ const mid = (seed, k, n) => { const st = E.newGame({ players: n || 2, seed }), r
   let broken = true; p = pretend((m) => (broken ? { error: 'no file' } : m.load ? {} : { move: good })); x = X.create(p.start); ok(/no file/.test(await fails(x.choose(st))) && !x.ready, 'a worker that fails is an error'); broken = false; ok((await x.choose(st)).x === good.x && p.log.filter((m) => m === 'made').length === 2, 'and the next try starts a new one');
   p = pretend(() => null); ok(/no answer/.test(await fails(X.create(p.start, 40).choose(st))), 'silence is an error');
   p = pretend((m) => (m.load ? {} : null)); x = X.create(p.start); const q = fails(x.choose(st)); await new Promise((f) => setTimeout(f, 20)); x.stop(); ok(/stopped/.test(await q) && p.log[p.log.length - 1] === 'stopped', 'a move nobody waits for is stopped');
-  done('expert');
+  finished = true; done('expert');
 })();
