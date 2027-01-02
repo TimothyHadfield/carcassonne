@@ -30,11 +30,8 @@ Round 10 beats round 3 in 59.7% of 300 games (54.5 to 64.9; run 53327873416), so
 **Launch:** (1) `git push origin trained-computer:refs/heads/net-river/one`, once. (2) `.github/net-run.json` = `{"step":"river","trainRun":"<run id>"}`, push to `net-run/river`, read the `result` job once.
 **On the site:** its own file of 0.13 MB, fetched only when somebody plays Expert with 2 players and the River; same clock and checks as now.
 
-## Inns & Cathedrals (2 players), after the River's result
-**What carries over:** the whole net; new inputs start at weight 0. Needed: the 18 tiles, inns and cathedrals (two flags a feature: worth more when finished, nothing when not), the large meeple (strength 2: who holds a feature is counted in strength, and the table gets "large one in hand" for me and the rival). That touches the rules, Hard's numbers, the moves (each meeple spot twice) and the inputs, so about three times the River's building work, with the same replay test against the site.
-**Price** (*reasoned*): 89 tiles and about 1.5 times as many moves to judge: 3 job-hours a round, 6 rounds **18, matches 3**. Limit 25.
-**Bars:** the same three (600 games above 55% against the look-ahead with the same rules, 200 above 90% against Hard, 300 above 50% against the net it started from), written down again with seeds before its training.
-River and Inns & Cathedrals together: first try the second net on both (the River's two inputs are already there).
+## Inns & Cathedrals
+Its own plan, price and bars: `docs/inns-plan.md`. Starts only after the River's counted matches have passed.
 
 ## 3-5 players, later
 **Is the 2-player net any good there?** Measured (run 53327628258, not counted; the one-move form `net1`, because `net2` is for 2 players only; 300 games a size among Hards, 120 among look-aheads):
