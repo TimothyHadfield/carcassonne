@@ -1,10 +1,11 @@
 name: expert check
 # The Expert level on GitHub, never on the site. Push to a branch:
 #   expert-bars/...   its matches against Hard (tools/expert-arena.js), 3 computers
+#   expert-time/...   only its thinking time on a slowed computer, three computers side by side
 #   expert-check/...  all tests of the repo, each group on its own computer, and its thinking time
 on:
   push:
-    branches: ['expert-bars/**', 'expert-check/**']
+    branches: ['expert-bars/**', 'expert-check/**', 'expert-time/**']
 permissions:
   contents: read
 jobs:
@@ -45,6 +46,26 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: all, merge-multiple: true }
       - run: node tools/expert-arena.js read all/*.txt | tee -a "$GITHUB_STEP_SUMMARY"
+
+  time3:
+    if: startsWith(github.ref_name, 'expert-time/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        computer: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Browsers
+        run: |
+          mkdir -p ~/.claude/tools && cd ~/.claude/tools && npm init -y >/dev/null && npm i playwright >/dev/null
+          npx playwright install --with-deps chromium webkit >/dev/null
+      - name: Run
+        run: sudo systemd-run --scope -q -p CPUQuota=25% --uid=$(id -u) --setenv=HOME=$HOME --setenv=PATH=$PATH node tests/expert-time.mjs
 
   check:
     if: startsWith(github.ref_name, 'expert-check/')
