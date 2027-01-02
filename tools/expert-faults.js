@@ -27,6 +27,10 @@ const FAULTS = [
   [P, 'it says yes to farmers off', 'o.farmers !== false && ', ''],
   [P, 'after a failure it never tries again', 'w = null; loading = null; ready = false; waiting.clear();', 'w = null; ready = false; waiting.clear();'],
   [P, 'a silent worker is waited for', 'end(new Error(\'expert: no answer\'))', 'undefined'],
+  [P, 'time in another app counts', '!hidden() && ', ''],
+  [P, 'the page is never asked if it is hidden', 'hidden = hidden || outOfSight;', 'hidden = () => false;'],
+  [P, 'no second try', 'throw e; return once(st, seed);', 'throw e; throw e;'],
+  [P, 'a stopped move is tried again', 'if (/stopped/.test(e.message)) throw e; ', ''],
   [P, 'stop does nothing', 'if (waiting.size) end(', 'if (false) end('],
 ];
 const only = process.argv[2], tmp = fs.mkdtempSync(path.join(js, '../tests/.faults-'));

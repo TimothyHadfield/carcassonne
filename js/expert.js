@@ -13,7 +13,7 @@
   const E = node ? require('./engine.js') : self.CarcEngine;
   const WORKER = 'js/expert-worker.js?v=1';
   const THINK_MS = 1500;     // the clock for slow devices; a fast one is done long before
-  const ANSWER_MS = 15000;   // no answer after this long = broken
+  const ANSWER_MS = 15000;   // no answer after this long, with the page in sight = broken
   const SIZES = [2, 3, 4, 5];   // players it was measured with, all passed (docs/expert-level.md)
   const BASE = T.TYPES.findIndex((t) => t.set !== 'base');
 
@@ -34,20 +34,26 @@
     return { type: 'place', x: m.x, y: m.y, r: m.r, fi: m.fi, big: false };
   }
 
-  /** start() makes the worker (the tests hand in a pretend one). */
-  function create(start, answerMs) {
+  const outOfSight = () => typeof document !== 'undefined' && document.hidden;
+  /** start() makes the worker, hidden() says if the page is out of sight (the tests hand in pretend ones). */
+  function create(start, answerMs, hidden) {
+    hidden = hidden || outOfSight;
     let w = null, loading = null, ready = false, seq = 0;
     const waiting = new Map();
     function end(err) {   // everything waiting fails; the next move starts a new worker
       const all = [...waiting.values()];
       if (w) w.terminate();
       w = null; loading = null; ready = false; waiting.clear();
-      for (const q of all) { clearTimeout(q.timer); q.rej(err); }
+      for (const q of all) { clearInterval(q.timer); q.rej(err); }
     }
     function ask(msg) {
       return new Promise((res, rej) => {
         const id = ++seq;
-        waiting.set(id, { res, rej, timer: setTimeout(() => end(new Error('expert: no answer')), answerMs || ANSWER_MS) });
+        // Small steps, not one long timer: a phone stops the worker while you are in another app, and a page that was
+        // asleep gets one late step, not the whole time it slept.
+        let left = 20;
+        const timer = setInterval(() => { if (!hidden() && --left <= 0) end(new Error('expert: no answer')); }, (answerMs || ANSWER_MS) / 20);
+        waiting.set(id, { res, rej, timer });
         w.postMessage(Object.assign({ id }, msg));
       });
     }
@@ -59,14 +65,18 @@
           const d = e.data || {}, q = waiting.get(d.id);
           if (w !== mine) return;
           if (d.error) { end(new Error(d.error)); return; }
-          if (q) { waiting.delete(d.id); clearTimeout(q.timer); q.res(d); }
+          if (q) { waiting.delete(d.id); clearInterval(q.timer); q.res(d); }
         };
         w.onerror = (e) => { if (e && e.preventDefault) e.preventDefault(); if (w === mine) end(new Error('expert: ' + ((e && e.message) || 'worker'))); };
       } catch (e) { w = null; return Promise.reject(e); }
       loading = ask({ load: true, table: table(E.newGame({ players: 2, seed: 1 })) }).then(() => { ready = true; });
       return loading;
     }
+    // One failure is tried again quietly, with a new worker; the second is an error.
     async function choose(st, seed) {
+      try { return await once(st, seed); } catch (e) { if (/stopped/.test(e.message)) throw e; return once(st, seed); }
+    }
+    async function once(st, seed) {
       const tb = table(st);
       await load();
       const a = await ask({ table: tb, seed: seed == null ? (Math.random() * 2 ** 32) >>> 0 : seed, ms: THINK_MS });

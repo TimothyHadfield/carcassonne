@@ -158,6 +158,8 @@ const tests = {
     const b = await app(page, () => ({ m: self.CarcApp.state.game.st.moves, tab: self.CarcApp.state.tab }));
     ok(b.m === 0 && b.tab === 'play', `new game: the second tap starts it ${JSON.stringify(b)}`);
     // a finished game or a fresh one starts with one tap
+    // (who starts is random: deal until it is me, or the computer has moved by the time of the tap)
+    await app(page, () => { while (!self.CarcApp.isHumanTurn()) self.CarcApp.newGame(); });
     await page.click('#tabs [data-tab="settings"]');
     await page.click('#btn-new'); await page.waitForTimeout(300);
     ok(await app(page, () => self.CarcApp.state.tab) === 'play', 'new game: a game with no moves yet starts with one tap');

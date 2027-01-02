@@ -88,6 +88,14 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   const diff = await p.evaluate(async (rows) => { const w = new Worker('js/expert-worker.js?v=1'); let n = 0; for (let i = 0; i < rows.length; i++) { const a = await new Promise((f) => { w.onmessage = (e) => f(e.data); w.postMessage({ id: i, table: rows[i].tb, seed: rows[i].seed, ms: 0 }); }); if (JSON.stringify(a.move) !== JSON.stringify(rows[i].want)) n++; } w.terminate(); return n; }, rows);
   ok(t(`same move as node on ${rows.length} positions, 2-5 players`), diff === 0, { diff });
 
+  // in another app for longer than an answer may take (the page's own idea of "hidden")
+  const away = await p.evaluate(async () => {
+    let hid = true; Object.defineProperty(document, 'hidden', { configurable: true, get: () => hid });
+    const wait = (ms) => new Promise((f) => setTimeout(f, ms)), x = CarcExpert.create(() => ({ terminate() {}, postMessage() {} }), 200); let out = '';
+    x.choose(CarcApp.state.game.st).catch((e) => { out = e.message; }); await wait(1500); const then = out; hid = false; await wait(3000); delete document.hidden; return { then, now: out };
+  });
+  ok(t('out of sight, the time for an answer stands still; back in sight it runs'), away.then === '' && /no answer/.test(away.now), away);
+
   // 4. changes while it thinks (answers held back 2.5 s)
   const hold = async () => { await myTurn(); await p.evaluate(() => { window.__slow = 2500; }); await mine(); await p.waitForTimeout(400); return st(); };
   let a = await hold(); await p.click('#btn-undo'); await p.waitForTimeout(3200); let z = await st();
