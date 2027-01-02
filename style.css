@@ -517,7 +517,7 @@ input, select { font: inherit; font-size: 16px; color: var(--text); }
 
 /* Small phones (320 px): Settings fits the screen (the seats row set the column wider than the phone) */
 @media (max-width: 899px) { .set-wrap { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 359px) { .set-sec .seg button, .fx-set .seg button { padding: 5px 8px; } .seat { gap: 6px; } }
+@media (max-width: 359px) { .set-sec .seg button, .fx-set .seg button { padding: 5px 8px; } .seat { gap: 6px; } .set-sec .seat .seg button { padding: 5px 6px; } }
 /* Small phones with 3-4 players: the name had room for one clipped letter; colour + score instead, as with 5-6 */
 @media (max-width: 359px) { .players:has(.pchip:nth-child(3)) .pchip .nm { display: none; } .players:has(.pchip:nth-child(3)) .pchip .plate { justify-content: space-between; } }
 /* the game's icon at the top left: opens the menu of all games (in the row above the board on a phone, on top of the side menu on a laptop) */

@@ -4,6 +4,7 @@
   'use strict';
   // Elo of each level from the measured one-on-one games (tools/sim.js, 400 games each, 2026-10-27):
   // Hard beats Medium 78.5% (+225). Medium beats Easy 95.5% (+530, capped at +400). Easy anchored at 1000.
+  // Expert beats Hard 90.8% (+398, 300 games, 2027-01-02, docs/expert-level.md).
   const LEVELS = [
     { id: 'easy', name: 'Easy', rating: 1000 },
     { id: 'medium', name: 'Medium', rating: 1400 },

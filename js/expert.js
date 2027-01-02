@@ -14,7 +14,7 @@
   const WORKER = 'js/expert-worker.js?v=1';
   const THINK_MS = 1500;     // the clock for slow devices; a fast one is done long before
   const ANSWER_MS = 15000;   // no answer after this long = broken
-  const SIZES = [2, 3, 4, 5];   // players it was measured with (docs/expert-level.md)
+  const SIZES = [2, 3, 4, 5];   // players it was measured with, all passed (docs/expert-level.md)
   const BASE = T.TYPES.findIndex((t) => t.set !== 'base');
 
   const rulesOk = (o) => o.farmers !== false && o.farm !== '1st' && +o.smallCity !== 2 && !o.river && !o.ic && !o.tb && !(+o.hand > 1);

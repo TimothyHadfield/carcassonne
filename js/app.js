@@ -1508,11 +1508,14 @@
   }
   // Filled from tools/sim.js output (see progress.md for the run).
   // Run 2026-10-27 (after every level got farmers): 400 two-player games per pair, 200 four-player games.
+  // Expert: 2027-01-02, 300 games each (docs/expert-level.md).
   const STRENGTH = `<table class="str">
       <tr><th>Match</th><th>Wins</th><th>Avg points</th></tr>
+      <tr><td>Expert vs Hard</td><td>91%</td><td>98 – 73</td></tr>
       <tr><td>Hard vs Medium</td><td>79%</td><td>113 – 96</td></tr>
       <tr><td>Hard vs Easy</td><td>97%</td><td>111 – 68</td></tr>
       <tr><td>Medium vs Easy</td><td>96%</td><td>114 – 80</td></tr>
+      <tr><td>Expert vs 3 Hard</td><td>60%</td><td>64 – 54</td></tr>
       <tr><td>Hard vs 3 Medium</td><td>63%</td><td>72 – 58</td></tr>
       <tr><td>Medium vs 3 Easy</td><td>63%</td><td>65 – 50</td></tr>
     </table>
