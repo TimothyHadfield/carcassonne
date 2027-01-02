@@ -1,4 +1,4 @@
-# The pilot's training (docs/trained-computer-plan.md): rounds 0-10, one after the other, at most 5 jobs at once.
+# The pilot's training (docs/trained-computer-plan.md): rounds 0-10, one after the other, at most 10 jobs at once.
 # Start it ONCE, after the auditor's go: push a branch named net-train/<name>.
 name: net-train
 

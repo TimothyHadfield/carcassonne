@@ -20,9 +20,12 @@ const STEPS = {
   screenthree: { parts: 2, seed: 250000, minutes: 14, matches: () => [['cutH-16x28x8 vs halving-16x6', N.cut(new N.HardJudge(), 16, 28, 8), S.halving(16, 6), 120, true], ['cutH-16x72x2 vs halving-16x6', N.cut(new N.HardJudge(), 16, 72, 2), S.halving(16, 6), 120, true]] },
   // the pilot: {"step": "dev", "trainRun": "<run id>"} picks one of NETS (not counted); {"step": "final", "trainRun": "<id>", "player": "<name>"} counts
   dev: { parts: 6, seed: 400000, minutes: 60, matches: () => Object.keys(NETS).map((k) => [k + ' vs ' + CHAMP[0], NETS[k](theNet()), CHAMP[1], 150, true]) },
-  final: { parts: 6, seed: 500000, minutes: 60, matches: () => { const k = cfg().player; if (!NETS[k]) throw new Error('unknown player ' + k); return [['COUNTED: ' + k + ' vs ' + CHAMP[0], NETS[k](theNet()), CHAMP[1], 600, true], ['COUNTED: ' + k + ' vs the same without training', NETS[k](theNet()), N.cut(new N.HardJudge(), 16, 28, 8), 400, true], [k + ' vs Hard (for information)', NETS[k](theNet()), X.hard, 100, true]]; } },
+  final: { parts: 6, seed: 500000, minutes: 60, matches: () => { const f = form(); return [['COUNTED: ' + cfg().player + ' vs ' + CHAMP[0], f(theNet()), CHAMP[1], 300, true], [cfg().player + ' vs the same without training (for information)', f(theNet()), N.cut(new N.HardJudge(), 16, 28, 8), 100, true], [cfg().player + ' vs Hard (for information)', f(theNet()), X.hard, 100, true]]; } },
+  // is it still growing? round 10 against round 3, both in the chosen form
+  growth: { parts: 6, seed: 600000, minutes: 60, matches: () => [[cfg().player + ': round 10 vs round 3', form()(theNet()), form()(theNet(3)), 150, true]] },
 };
-const theNet = () => N.load('in/net-10/net.json');   // always the last round's net
+const theNet = (round) => N.load(`in/net-${round || 10}/net.json`);   // always the last round's net; 3 only for `growth`
+const form = () => { const k = cfg().player; if (!NETS[k]) throw new Error('unknown player ' + k); return NETS[k]; };
 // the computer to beat: the best plain look-ahead
 const CHAMP = ['halving-16x6', S.halving(16, 6)];
 const NETS = { net1: (n) => N.net1(n), 'net2-12x16': (n) => N.net2(n, 12, 16), 'cut-8x40x2': (n) => N.cut(n, 8, 40, 2), 'cut-8x28x8': (n) => N.cut(n, 8, 28, 8) };

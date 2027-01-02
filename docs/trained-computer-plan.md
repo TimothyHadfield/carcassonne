@@ -16,10 +16,14 @@ Branch `trained-computer`, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt
 | Speed of the net's pieces | 53282940352 | done (below) |
 | Pilot tools + tests | `node tests/net.test.js` | built, 26 checks pass |
 | Rehearsal with tiny sizes | 53286781606, 53288269417 | all 11 training rounds and the final's step ran through on GitHub. **Hint, not evidence:** even the rehearsal's barely trained net (3,000 games, then next to nothing) won 80% of 48 games (69 to 92) against halving-16x6, on rehearsal seeds |
-| **Auditor reads this plan** | | **NEXT. The pilot has not been started** |
-| Training (rounds 0-10) | not started | `git push origin trained-computer:refs/heads/net-train/one`, once |
+| Auditor | 2027-01-02 | **GO WITH CHANGES**, all written in below |
+| Training (rounds 0-10) | TRAINRUN | started once from branch `net-train/one`; each round's `report.json` is in the run's summary |
 | dev | not started | see Launch |
 | final | not started | see Launch |
+| growth (round 10 vs round 3) | not started | after the final |
+| Look-ahead on the site as level Expert | branch `expert-level`, worktree `wt/carcassonne-expert` | being built, its own branch and bars; not part of the pilot |
+
+**The auditor's changes (2027-01-02):** bar raised to a lower bound above **55%** against `halving-16x6`; the final is 600 games; the untrained twin is 200 games, for information only; growth is checked (each round from 3 on against three rounds earlier, 400 games; afterwards round 10 against round 3, 300 games); 10 playing jobs at once. Seeds, the round-10 rule and the stops stay.
 
 ## Answer
 Two things can make the computer stronger, and they may add up: **looking ahead** and **a trained judge of positions**.
@@ -110,17 +114,18 @@ On an iPhone: **NOT measured**. *Reasoned*: about GitHub's speed or better, so m
 
 ## Learning
 Rounds of self-play, like TD-Gammon. Round 0 plays Hard against Hard; rounds 1-10 play the net of the round before against itself.
-- **One round** = 5 short jobs (about 12 minutes) with 110,000 games in all, about 1.8 million positions kept; then 1 job learns from the last 3 rounds (6 million looks, Adam, our own trainer on 4 threads, no packages).
+- **One round** = 10 short jobs (about 6 minutes) with 110,000 games in all, about 1.8 million positions kept; then 1 job learns from the last 3 rounds (6 million looks, Adam, our own trainer on 4 threads, no packages).
 - **Variety:** three quarters of the games open with up to 45 mixed moves (Hard, the net, or one of Hard's ten best at random); only positions after that stretch are kept. After it, moves nearly as good as the best are played now and then.
 - **The answers it learns:** 80% what the game went on to show, 20% what the net said a move later, down the whole game. They use the real draws (that makes them right on average); the inputs never do.
-- After each round: 400 games of net1 against Hard as a health check. It picks nothing.
+- After each round: 400 games of net1 against Hard as a health check, and from round 3 on 400 against the net of three rounds earlier. They pick nothing.
 
 ## The pilot, fixed BEFORE any counted game
 **The computer to beat:** `halving-16x6`, the best plain look-ahead at about the thinking time a phone allows.
 
 1. **Training:** rounds 0-10, one push. The net used afterwards is **always round 10's**, never the best-looking one.
 2. **dev (not counted), seeds 400000-400149:** net1, net2-12x16, cut-8x40x2 and cut-8x28x8 against the computer to beat, 300 games each. Chosen: the highest win share among those whose average ms a move is **at most 1.1 times the computer to beat's own** (last column of the same row, same machines). Within 2 points, the faster one.
-3. **final (counted), seeds 500000-500599:** the chosen one against `halving-16x6` (**1,200 games**) and against `cutH-16x28x8`, its untrained twin (**800 games**, seeds 500000-500399), one read. **Pass = the lower 95% bound is above 50% in both.** Alongside, for information only: 200 games against Hard.
+3. **final (counted), seeds 500000-500299:** the chosen one against `halving-16x6`, **600 games**, one read. **Pass = the lower 95% bound is above 55%.** Alongside, for information only: 200 games against `cutH-16x28x8`, its untrained twin, and 200 against Hard.
+4. **growth, seeds 600000-600149:** round 10 against round 3, both in the chosen form, 300 games. **Flat (the 95% interval reaches 50% or below) = no more rounds** of this kind.
 
 All matches use a bag with no order (each tile is drawn at random at the moment it is drawn), seats swapped, the interval over seeds. Practice seeds start at 10,000,000, so no match board was practised on.
 
@@ -128,17 +133,17 @@ All matches use a bag with no order (each tile is drawn at random at the moment 
 - After round 3 the net alone is still clearly below Hard (upper 95% bound under 50% in the health check): training stops by itself. Report.
 - Any test, hidden-information check or legality check fails: stop, the setup is broken.
 - dev: no player reaches 50%: don't spend the final. Report; the look-ahead alone is then the answer.
-- final: lower bound at or below 50% in either match: failed. No second player, net or seed is tried. A crashed job may be rerun with the same seeds, nothing else.
+- final: lower bound at or below 55%: failed. No second player, net or seed is tried. A crashed job may be rerun with the same seeds, nothing else.
 - Job-hours reach 30 before the final: stop and report.
 - A pass is only a pass of this bar. The auditor decides from its *size* what comes next.
 
 **Price** (*reasoned* from the speeds measured on GitHub; a job is 4 processes)
 | Step | Jobs at once | Job-hours |
 |---|---|---|
-| training, rounds 0-10 | 5 | 14 on fast machines, 23 on slow ones (a playing job stops after 20 minutes, whatever it has) |
+| training, rounds 0-10 | 10 | 14 on fast machines, 23 on slow ones (a playing job stops after 20 minutes, whatever it has) |
 | dev | 6 | 1 to 2 |
-| final | 6 | 2 to 4 |
-| **Total** | at most 6 | **17 to 29, limit 40.** Training is about 80% of it |
+| final + growth | 6 | 1.5 to 3 |
+| **Total** | at most 10 | **17 to 28, limit 40.** Training is about 80% of it |
 
 Used so far: about 2.9 job-hours on the screens (limit 3), about 0.7 on speed and rehearsals. (Rehearsals: a branch `net-train/small-...`, or `"small": true` in net-run.json, which also uses other seeds.)
 
@@ -146,6 +151,7 @@ Used so far: about 2.9 job-hours on the screens (limit 3), about 0.7 on speed an
 1. Once: `git push origin trained-computer:refs/heads/net-train/one`. Each round's `report.json` is in the run's summary.
 2. Commit `.github/net-run.json` = `{"step":"dev","trainRun":"<run id>"}`, push to branch `net-run/dev`, read the `result` job once.
 3. `{"step":"final","trainRun":"<run id>","player":"<name>"}` to `net-run/final`, read once.
+4. `{"step":"growth", ...}` with the same two values to `net-run/growth`, read once.
 
 ## Hidden information
 The only secret is the order of the undrawn tiles. Three guards, all in `tests/net.test.js`:

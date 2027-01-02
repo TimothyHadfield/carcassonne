@@ -4,6 +4,7 @@
 #   {"step": "screen"}, {"step": "screentwo"}                       plain look-ahead (both read 2027-01-02)
 #   {"step": "dev", "trainRun": "<run id>"}                         choosing how the net plays (not counted)
 #   {"step": "final", "trainRun": "<run id>", "player": "<name>"}   THE counted match, once
+#   {"step": "growth", "trainRun": "<run id>", "player": "<name>"}  round 10 against round 3
 name: net
 
 on:
@@ -50,7 +51,7 @@ jobs:
         if: needs.plan.outputs.from != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: mkdir -p in/net-10 && gh run download "${{ needs.plan.outputs.from }}" -R "$GITHUB_REPOSITORY" -n net-10 -D in/net-10 && ls -l in/net-10
+        run: for r in 3 10; do mkdir -p in/net-$r; gh run download "${{ needs.plan.outputs.from }}" -R "$GITHUB_REPOSITORY" -n net-$r -D in/net-$r; done; ls -lR in
       - run: node tools/net/job.js run ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()

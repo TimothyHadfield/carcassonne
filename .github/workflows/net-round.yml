@@ -1,4 +1,4 @@
-# One practice round: 5 short jobs play, 1 job learns. Called by net-train.yml.
+# One practice round: 10 short jobs play, 1 job learns. Called by net-train.yml.
 name: net-round
 
 on:
@@ -23,9 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
-      max-parallel: 5
+      max-parallel: 10
       matrix:
-        part: [0, 1, 2, 3, 4]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
