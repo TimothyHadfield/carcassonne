@@ -1,21 +1,22 @@
 /* The "Expert" level with 2 players: a small trained network that judges positions. Runs in js/expert-worker.js and in the
- * tests, never in the page. With 3-5 players the look-ahead in js/expert-search.js plays instead.
+ * tests, never in the page. With The River it has other weights of the same shape, trained on from
+ * these. With 3-5 players the look-ahead in js/expert-search.js plays instead.
  *
  * It looks at all its moves one move deep, then at the best 12: every tile the rival could draw (by how many are left) and
  * the best of the 16 answers Hard likes most, all judged by the network. No chance in it: same table, same move.
  * It was trained by playing against itself (docs/expert-level.md says how and how strong). Its weights are
- * js/expert-net.bin; inputs, sizes and weights belong together: change one and it must be trained and measured again.
+ * js/expert-net.bin and js/expert-river.bin; inputs, sizes and weights belong together: change one and it must be trained and measured again.
  */
 (function () {
 'use strict';
 const node = typeof module !== 'undefined' && module.exports;
 const X = node ? require('./expert-search.js') : self.CarcExpertSearch;
-const { Q, GM, GC, TS, CITY, ROAD, FIELD, CLOISTER, MAXG, ROT, FIT, D, N8, NT, W } = X;
+const { RIVER, NL, Q, GM, GC, TS, CITY, ROAD, FIELD, CLOISTER, MAXG, ROT, FIT, D, N8, NT, W } = X;
 const cap = (v, m) => (v > m ? m : v);
 
-// --- what the network sees: every open feature packed into two whole numbers, and 7 numbers about the table. It all comes
+// --- what the network sees: every open feature packed into two whole numbers, and 8 numbers about the table. It all comes
 // from a State, which has no order of the bag.
-const KINDS = 4, FX = 37, GX = 23, LIST = 300;
+const KINDS = 4, FX = 37, GX = 25, LIST = 300, TAB = 8;
 const cellOf = new Int32Array(MAXG), holes = new Int32Array(MAXG), minF = new Int32Array(MAXG), sumF = new Int32Array(MAXG), sOpp = new Int32Array(MAXG), sMe = new Int32Array(MAXG), sFree = new Int32Array(MAXG), cm = new Int32Array(MAXG);
 const fits = new Int16Array(256), here = new Int32Array(16); let cstamp = 0, kstamp = 0;
 // how many of the tiles left fit a hole with these sides; forgotten whenever the tiles left change (Net.fresh)
@@ -29,7 +30,7 @@ function describe(S, p, a, b, g) {
   for (let i = 0; i < S.nG; i++) { holes[i] = 0; minF[i] = 99; sumF[i] = 0; sOpp[i] = 0; sMe[i] = 0; sFree[i] = 0; }
   const own = (q) => { let o = 0; for (let z = 0; z < n; z++) if (z !== p && G[q + GM + z] > o) o = G[q + GM + z]; return o; };
   for (let i = 0; i < S.nF; i++) {
-    const c = S.F[i], fc = fitCount(S, S.Fc[i]); let m = 0; cstamp++;
+    const c = S.F[i], fc = c === S.rc ? S.rv : fitCount(S, S.Fc[i]); let m = 0; cstamp++;
     for (let s = 0; s < 4; s++) {
       const v = cell[c + D[s]]; if (v <= 0) continue; const o = (v - 1) * TS, R = ROT[A[o] * 4 + A[o + 1]], os = (s + 2) & 3, road = R.side[os] === 2;
       for (let j = road ? 0 : 1; j < (road ? 3 : 2); j++) {
@@ -46,6 +47,7 @@ function describe(S, p, a, b, g) {
   let opp = -1; for (let z = 0; z < n; z++) if (z !== p && (opp < 0 || S.score[z] > S.score[opp])) opp = z;
   for (let gr = 0; gr < S.nG; gr++) {
     const q = gr * Q; if (G[q] !== gr || G[q + 4]) continue;
+    if (G[q + 1] === RIVER) continue;
     const ty = G[q + 1], me = G[q + GM + p], op = own(q); let open = G[q + 2], tiles = G[q + 5], h = holes[gr], mn = minF[gr], sm = sumF[gr], fin = 0, und = 0, lik = 0;
     if (ty === CLOISTER) {
       if (!me && !op) continue; const c = G[q + 19]; open = 0; h = 0; mn = 99; sm = 0;
@@ -57,7 +59,7 @@ function describe(S, p, a, b, g) {
     a[k] = (ty - 1) | cap(me, 3) << 2 | cap(op, 3) << 4 | cap(open, 15) << 6 | cap(h, 7) << 10 | cap(tiles, 15) << 13 | cap(G[q + 3], 7) << 17 | cap(mn, 15) << 20;
     b[k++] = (h ? cap(Math.round(sm / h), 31) : 0) | cap(sOpp[gr], 3) << 5 | cap(sMe[gr], 3) << 7 | cap(sFree[gr], 3) << 9 | cap(fin, 7) << 11 | cap(und, 7) << 14 | cap(Math.round(lik * 8), 31) << 17;
   }
-  g[0] = S.score[p]; g[1] = S.score[opp]; g[2] = S.leftN; g[3] = S.meeples[p]; g[4] = S.meeples[opp]; g[5] = S.nF; g[6] = S.n;
+  g[0] = S.score[p]; g[1] = S.score[opp]; g[2] = S.leftN; g[3] = S.meeples[p]; g[4] = S.meeples[opp]; g[5] = S.nF; g[6] = S.n; g[7] = S.rv;
   return k;
 }
 // One packed feature -> its FX inputs (x is zeroed by the caller); returns the kind 0..3. The last one is what the feature
@@ -80,7 +82,7 @@ function expand(a, b, left, x) {
 // The table numbers -> GX inputs. ev = the sum of the features' hints.
 function table(g, ev, x) {
   x.fill(0, 0, GX); x[0] = (g[0] - g[1]) / 30; x[1] = g[0] / 100; x[2] = g[1] / 100; x[3] = g[2] / 71; x[4] = g[2] < 24 ? 1 - g[2] / 24 : 0;
-  x[5 + cap(g[3], 7)] = 1; x[13 + cap(g[4], 7)] = 1; x[21] = ev; x[22] = g[5] / 40;
+  x[5 + cap(g[3], 7)] = 1; x[13 + cap(g[4], 7)] = 1; x[21] = ev; x[22] = g[5] / 40; if (g[7]) { x[23] = g[7] / 11; x[24] = 1; }   // river tiles left
 }
 
 // --- the network: every feature -> a small net of its kind -> added up per kind; the sums and the table numbers -> one
@@ -88,17 +90,17 @@ function table(g, ev, x) {
 const H1 = 64, H2 = 32, H3 = 96, P = KINDS * H2 + GX, MEMO = 4096, MARGIN = 20;
 let size = 0; const at = (n) => { const v = size; size += n; return v; };
 const w1 = at(KINDS * FX * H1), w2 = at(KINDS * H1 * H2), b2 = at(KINDS * H2), w3 = at(P * H3), b3 = at(H3), w4 = at(H3 * 2), b4 = at(2), skip = at(P * 2);
-const SIZE = size, CHECK = 3997644668;   // number of weights, and the fingerprint of js/expert-net.bin
+const SIZE = size, CHECK = { base: 3677284988, river: 2653123675 };   // number of weights, and the fingerprints of the two files
 function fingerprint(bytes) { let h = 2166136261; for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 16777619); return h >>> 0; }
-/** The file's bytes (ArrayBuffer) -> the network. A wrong or damaged file is an error, never a weak player. */
-function open(buffer) {
-  if (!buffer || buffer.byteLength !== SIZE * 4 || fingerprint(new Uint8Array(buffer)) !== CHECK) throw new Error('expert: its network file is damaged');
-  const v = new DataView(buffer), w = new Float32Array(SIZE); for (let i = 0; i < SIZE; i++) w[i] = v.getFloat32(4 * i, true); return new Net(w);
+/** The file's bytes (ArrayBuffer) -> the network for 'base' or 'river'. A wrong or damaged file is an error, never a weak player. */
+function open(buffer, kind) {
+  if (!buffer || buffer.byteLength !== SIZE * 4 || fingerprint(new Uint8Array(buffer)) !== CHECK[kind]) throw new Error('expert: its network file is damaged');
+  const v = new DataView(buffer), w = new Float32Array(SIZE); for (let i = 0; i < SIZE; i++) w[i] = v.getFloat32(4 * i, true); return new Net(w, kind);
 }
 class Net {
-  constructor(w) {
-    this.w = w; this.x = new Float32Array(FX); this.a1 = new Float32Array(H1); this.p = new Float32Array(P); this.h = new Float32Array(H3); this.t = new Float32Array(GX);
-    this.a = new Int32Array(LIST); this.b = new Int32Array(LIST); this.g = new Int32Array(7);
+  constructor(w, kind) {
+    this.w = w; this.kind = kind; this.x = new Float32Array(FX); this.a1 = new Float32Array(H1); this.p = new Float32Array(P); this.h = new Float32Array(H3); this.t = new Float32Array(GX);
+    this.a = new Int32Array(LIST); this.b = new Int32Array(LIST); this.g = new Int32Array(TAB);
     this.memo = new Map(); this.out = new Float32Array(MEMO * (H2 + 2));
   }
   fresh() { this.memo.clear(); fits.fill(-1); }   // whenever the tiles left change
@@ -135,19 +137,19 @@ const END = new X.State(2), A = new X.State(2), B = new X.State(2), C = new X.St
  *  is a clock for slow devices, looked at before every tile the rival could draw: past ms it stops, and a move it has not
  *  looked at all the way does not count. Its moves are in order, the likeliest first. */
 function think(net, tb, ms) {
-  if (!net) throw new Error('expert: no network'); if (tb.n !== 2) throw new Error('expert: the network plays with 2 players only');
+  if (!net) throw new Error('expert: no network'); if (tb.n !== 2) throw new Error('expert: the network plays with 2 players only'); if (net.kind !== (tb.river ? 'river' : 'base')) throw new Error('expert: the network of other rules');
   const S = X.fromTable(tb), me = S.turn, now = () => performance.now(), t0 = now(), n = X.rank(S, M), all = []; net.fresh();
   for (let i = 0; i < n; i++) { A.copy(S).play(M.c[i], M.r[i], M.f[i]); all.push({ c: M.c[i], r: M.r[i], f: M.f[i], v: net.value(A, me) }); }
   const L = all.sort((a, b) => b.v - a.v).slice(0, TRY); let lo = Infinity, pick = L[0], played = 0;
   look: for (const m of S.leftN && L.length > 1 ? L : []) {
     B.copy(S).play(m.c, m.r, m.f); let sum = 0, many = 0;
     for (let t = 0; t < NT; t++) {
-      const k = B.left[t]; if (!k || !B.fitsSomewhere(t)) continue;
+      const k = B.left[t]; if (!k || !B.next(t) || !B.fitsSomewhere(t)) continue;
       if (ms && now() - t0 > ms) break look;
-      B.left[t]--; B.leftN--; B.cur = t; const q = X.rank(B, R), ix = []; for (let i = 0; i < q; i++) ix.push(i);
+      const rv = B.rv; B.left[t]--; B.leftN--; if (t >= NL) B.rv--; B.cur = t; const q = X.rank(B, R), ix = []; for (let i = 0; i < q; i++) ix.push(i);
       ix.sort((x, y) => R.v[y] - R.v[x]); net.fresh(); let hi = -Infinity;
       for (let i = 0; i < q && i < ANSWERS; i++) { const j = ix[i]; C.copy(B).play(R.c[j], R.r[j], R.f[j]); const v = net.value(C, B.turn); if (v > hi) hi = v; }
-      B.left[t]++; B.leftN++; B.cur = -1; sum += k * hi; many += k;
+      B.left[t]++; B.leftN++; B.rv = rv; B.cur = -1; sum += k * hi; many += k;
     }
     played++; if (many && sum / many < lo) { lo = sum / many; pick = m; }
   }

@@ -1446,7 +1446,7 @@
     return `<span class="seg" data-seg="${name}">${opts.map(([v, l]) => `<button data-v="${v}" aria-pressed="${String(cur) === String(v)}"${off && off(v) ? ' disabled' : ''}>${l}</button>`).join('')}</span>`;
   }
   function sw(name, on, off) { return `<button class="switch" role="switch" data-sw="${name}" aria-checked="${!!on}" aria-label="${name}"${off ? ' disabled' : ''}></button>`; }
-  const EXPERT_NOTE = '<p class="set-note">Expert plays the base rules only.</p>';
+  const EXPERT_NOTE = '<p class="set-note">Expert plays the base rules, with 2 players also the River.</p>';
   function renderSettings() {
     const s = S.set, tb = S.table;
     // the Expert and the rules it can't play: whichever is chosen first switches the other off
@@ -1454,7 +1454,7 @@
     const seats = s.seats.map((k, i) => `<div class="seat">${meepleIcon(i, 22)}${seg('seat' + i, [['you', 'You'], ['easy', 'Easy'], ['medium', 'Med'], ['hard', 'Hard'], ['expert', 'Expert']], k, (v) => v === 'expert' && noEx)}</div>`).join('');
     $('settings').innerHTML = `
       <section class="card set-sec"><h3>Play</h3>
-        <div class="set-row"><span class="l">Players</span>${seg('nseats', [[2, '2'], [3, '3'], [4, '4'], [5, '5']].concat(s.ic ? [[6, '6']] : []), s.seats.length, (v) => fixed() && !EX.SIZES.includes(v))}</div>
+        <div class="set-row"><span class="l">Players</span>${seg('nseats', [[2, '2'], [3, '3'], [4, '4'], [5, '5']].concat(s.ic ? [[6, '6']] : []), s.seats.length, (v) => fixed() && !EX.can(s, v))}</div>
         ${seats}${noEx ? EXPERT_NOTE : ''}
         <div class="set-row"><span class="l">Hints <button class="q" data-help="hints">?</button></span>${sw('hints', s.hints)}</div>
         <div class="set-row"><span class="l">Study mode <button class="q" data-help="study">?</button></span>${sw('study', s.study)}</div>
@@ -1464,7 +1464,7 @@
       </section>
       ${renderOnline()}
       <section class="card set-sec"><h3>Rules</h3>${fixed() ? EXPERT_NOTE : ''}
-        <div class="set-row"><span class="l">River <button class="q" data-help="river">?</button></span>${sw('river', s.river, fixed())}</div>
+        <div class="set-row"><span class="l">River <button class="q" data-help="river">?</button></span>${sw('river', s.river, fixed() && !EX.can({ ...s, river: !s.river }, s.seats.length))}</div>
         <div class="set-row"><span class="l">Inns &amp; Cathedrals <button class="q" data-help="ic">?</button></span>${sw('ic', s.ic, fixed())}</div>
         <div class="set-row"><span class="l">Traders &amp; Builders <button class="q" data-help="tb">?</button></span>${sw('tb', s.tb, fixed())}</div>
         <div class="set-row"><span class="l">Farmers</span>${sw('farmers', s.farmers, fixed())}</div>

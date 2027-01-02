@@ -7,7 +7,8 @@
    5. when it can't run the page says so, nobody plays for it, "Try again" and "Other level" work, and it costs no loss
    6. a whole game counts against "Expert"; the Daily game stays against Hard; it plays without internet
    7. the 2-player network's file: fetched by nobody who doesn't play the Expert, kept for offline once it was; missing or
-      damaged, the page says so */
+      damaged, the page says so
+   8. The River, 2 players: its own file, the same move as in node, a whole game without internet; never with 3-5 */
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -16,13 +17,14 @@ import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 const pw = createRequire(join(homedir(), '.claude/tools/package.json'))('playwright'), require = createRequire(import.meta.url);
 const ROOT = process.env.ROOT || join(dirname(fileURLToPath(import.meta.url)), '..'), shots = process.argv[2];
-const E = require('../js/engine.js'), AI = require('../js/ai.js'), R = require('../js/expert-search.js'), X = require('../js/expert.js'), N = require('../js/expert-net.js'), BIN = await readFile(join(ROOT, 'js/expert-net.bin')), net = N.open(BIN.buffer.slice(BIN.byteOffset, BIN.byteOffset + BIN.length));
+const E = require('../js/engine.js'), AI = require('../js/ai.js'), R = require('../js/expert-search.js'), X = require('../js/expert.js'), N = require('../js/expert-net.js'), BIN = await readFile(join(ROOT, 'js/expert-net.bin')), RBIN = await readFile(join(ROOT, 'js/expert-river.bin')), opened = (b, kind) => N.open(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), kind), net = opened(BIN, 'base'), rnet = opened(RBIN, 'river');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
-let down = false, noWorker = false, badNet = '', netAsked = 0;
+let down = false, noWorker = false, badNet = '', netAsked = 0, riverAsked = 0;
 const server = createServer(async (q, r) => {
   if (down) return q.socket.destroy();
   let p = decodeURIComponent(q.url.split('?')[0]).replace(/^\/game/, ''); if (p.endsWith('/')) p += 'index.html';
   if (noWorker && p.includes('expert-worker')) { r.writeHead(500); return r.end(); }
+  if (p.includes('expert-river.bin')) riverAsked++;
   if (p.includes('expert-net.bin')) { netAsked++; if (badNet === 'gone') { r.writeHead(404); return r.end(); } if (badNet === 'damaged') { r.writeHead(200); const d = Buffer.from(BIN); d[5000] ^= 1; return r.end(d); } }
   try { const d = await readFile(join(ROOT, p)); r.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); r.end(d); } catch (e) { r.writeHead(404); r.end(); }
 });
@@ -65,13 +67,17 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
 
   // 1. Settings
   await tab('settings'); await p.click('[data-seg="seat1"] [data-v="expert"]');
-  const view = () => p.evaluate(() => ({ seat: CarcApp.state.set.seats[1], off: [...document.querySelectorAll('#settings .card:nth-of-type(3) button[data-sw], #settings .card:nth-of-type(3) .seg button')].filter((x) => x.disabled).length, all: [...document.querySelectorAll('#settings .card:nth-of-type(3) button[data-sw], #settings .card:nth-of-type(3) .seg button')].length, ex: document.querySelector('[data-seg="seat1"] [data-v="expert"]').disabled, notes: (document.getElementById('settings').textContent.match(/Expert plays the base rules only/g) || []).length, room: document.getElementById('net-create').disabled, says: /Expert doesn't play online/.test(document.getElementById('settings').textContent) }));
-  const on = await view(); ok(t('Expert seated: every rule it can\'t play is off, with one line why; no online room'), on.seat === 'expert' && on.all >= 10 && on.off === on.all && !on.ex && on.notes === 1 && on.room && on.says, on);
+  const view = () => p.evaluate(() => ({ seat: CarcApp.state.set.seats[1], off: [...document.querySelectorAll('#settings .card:nth-of-type(3) button[data-sw], #settings .card:nth-of-type(3) .seg button')].filter((x) => x.disabled).length, all: [...document.querySelectorAll('#settings .card:nth-of-type(3) button[data-sw], #settings .card:nth-of-type(3) .seg button')].length, ex: document.querySelector('[data-seg="seat1"] [data-v="expert"]').disabled, notes: (document.getElementById('settings').textContent.match(/Expert plays the base rules, with 2 players also the River\./g) || []).length, room: document.getElementById('net-create').disabled, says: /Expert doesn't play online/.test(document.getElementById('settings').textContent) }));
+  const on = await view(); ok(t('Expert seated: every rule but the River is off, with one line why; no online room'), on.seat === 'expert' && on.all >= 10 && on.off === on.all - 1 && !(await p.evaluate(() => document.querySelector('[data-sw="river"]').disabled)) && !on.ex && on.notes === 1 && on.room && on.says, on);
   ok(t('the seat row fits'), await fits()); await seen('#settings .set-sec'); await shot('settings'); await seen('#settings .card:nth-of-type(3)'); await shot('rules'); await seen('#settings .set-sec');
   if (name === 'phone') { await p.setViewportSize({ width: 320, height: 568 }); await p.waitForTimeout(200); ok('320 wide: the seat row fits', await fits()); await shot('settings-320'); await p.setViewportSize({ width, height }); await p.waitForTimeout(200); }
-  await p.click('[data-seg="seat1"] [data-v="hard"]'); await p.click('[data-sw="river"]');
-  const riv = await view(); ok(t('River on: Expert can\'t be chosen, with one line why; the rules are free'), riv.ex && riv.notes === 1 && riv.off === 0 && !riv.room, riv); await seen('#settings .set-sec'); await shot('river');
-  await p.click('[data-sw="river"]'); await p.click('[data-seg="seat1"] [data-v="expert"]');
+  await p.click('[data-sw="river"]');
+  const both = await p.evaluate(() => ({ river: CarcApp.state.set.river, seat: CarcApp.state.set.seats[1], more: [3, 4, 5].map((n) => document.querySelector(`[data-seg="nseats"] [data-v="${n}"]`).disabled), sw: document.querySelector('[data-sw="river"]').disabled }));
+  ok(t('Expert with the River: 3, 4 and 5 players are off, the River can be switched off again'), both.river && both.seat === 'expert' && both.more.every(Boolean) && !both.sw, both); await shot('river-on');
+  await p.click('[data-sw="river"]'); await p.click('[data-seg="nseats"] [data-v="3"]'); ok(t('3 players with the Expert: the River is off'), await p.evaluate(() => document.querySelector('[data-sw="river"]').disabled)); await p.click('[data-seg="nseats"] [data-v="2"]');
+  await p.click('[data-seg="seat1"] [data-v="hard"]'); await p.click('[data-sw="ic"]');
+  const riv = await view(); ok(t('Inns & Cathedrals on: Expert can\'t be chosen, with one line why; the rules are free'), riv.ex && riv.notes === 1 && riv.off === 0 && !riv.room, riv); await seen('#settings .set-sec'); await shot('inns');
+  await p.click('[data-sw="ic"]'); await p.click('[data-seg="seat1"] [data-v="expert"]');
 
   // 2. a game
   await p.click('#btn-new'); if (!(await p.evaluate(() => CarcApp.state.game.seats.includes('expert')))) await p.click('#btn-new').catch(() => {});
@@ -82,14 +88,14 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   await myTurn(); await p.waitForTimeout(900); await shot('game');
   const g = await st(), asked = await p.evaluate(() => window.__asked.filter((q) => !q.m.load).map((q) => ({ keys: Object.keys(q.m).sort().join(), table: Object.keys(q.m.table).sort().join(), moves: q.moves, tiles: q.m.table.tiles.length, cur: q.m.table.cur })));
   ok(t('Expert answers every turn, one question a move, and the page says it is placing'), g.asked >= 4 && asked.every((q) => q.tiles === q.moves + 1) && new Set(asked.map((q) => q.moves)).size === asked.length && thinking, { asked: g.asked, made: g.made });
-  ok(t('told only the table: counts of tiles, no order'), asked.every((q) => q.keys === 'id,ms,seed,sent,table' && q.table === 'cur,left,meeples,n,scores,tiles,turn'));
+  ok(t('told only the table: counts of tiles, no order'), asked.every((q) => q.keys === 'id,ms,seed,sent,table' && q.table === 'cur,left,meeples,n,river,scores,tiles,turn'));
   ok(t('its thinking code is not in the page at all'), await p.evaluate(() => typeof window.CarcExpertSearch === 'undefined') && g.made === 1);
   console.log('     longest pause of the page while it played', Math.round(await p.evaluate(() => window.__gap)), 'ms');
 
   // 3. page = node
-  const rows = []; for (let i = 0; i < 12; i++) { const n = 2 + (i % X.SIZES.length), q = E.newGame({ players: n, seed: 9300 + i }), r = E.rng(i); for (let k = 0; k < 6 + 5 * i; k++) E.applyMut(q, AI.choose(q, 'hard', r)); const tb = X.table(q); rows.push({ tb, seed: 50 + i, want: n === 2 ? N.think(net, tb, 0) : R.think(tb, 50 + i, 0) }); }
-  const diff = await p.evaluate(async (rows) => { const w = new Worker('js/expert-worker.js?v=3'), file = await (await fetch('js/expert-net.bin')).arrayBuffer(); let n = 0; await new Promise((f, bad) => { w.onmessage = (e) => (e.data.error ? bad(new Error(e.data.error)) : f()); w.postMessage({ id: -1, load: true, net: file, table: rows.find((q) => q.tb.n === 2).tb }); }); for (let i = 0; i < rows.length; i++) { const a = await new Promise((f) => { w.onmessage = (e) => f(e.data); w.postMessage({ id: i, table: rows[i].tb, seed: rows[i].seed, ms: 0 }); }); if (JSON.stringify(a.move) !== JSON.stringify(rows[i].want)) n++; } w.terminate(); return n; }, rows);
-  ok(t(`same move as node on ${rows.length} positions, 2-5 players`), diff === 0, { diff });
+  const rows = []; for (let i = 0; i < 18; i++) { const river = i > 11, n = river ? 2 : 2 + (i % X.SIZES.length), q = E.newGame({ players: n, seed: 9300 + i, river }), r = E.rng(i); for (let k = 0; k < (river ? 4 + 15 * (i - 12) : 6 + 5 * i); k++) E.applyMut(q, AI.choose(q, 'hard', r)); const tb = X.table(q); rows.push({ tb, seed: 50 + i, want: n === 2 ? N.think(river ? rnet : net, tb, 0) : R.think(tb, 50 + i, 0) }); }
+  const diff = await p.evaluate(async (rows) => { const w = new Worker('js/expert-worker.js?v=4'); let n = 0; for (const kind of ['net', 'river']) { const file = await (await fetch(`js/expert-${kind}.bin`)).arrayBuffer(); await new Promise((f, bad) => { w.onmessage = (e) => (e.data.error ? bad(new Error(e.data.error)) : f()); w.postMessage({ id: -1, load: true, net: file, table: rows.find((q) => q.tb.n === 2 && !!q.tb.river === (kind === 'river')).tb }); }); } for (let i = 0; i < rows.length; i++) { const a = await new Promise((f) => { w.onmessage = (e) => f(e.data); w.postMessage({ id: i, table: rows[i].tb, seed: rows[i].seed, ms: 0 }); }); if (JSON.stringify(a.move) !== JSON.stringify(rows[i].want)) n++; } w.terminate(); return n; }, rows);
+  ok(t(`same move as node on ${rows.length} positions, 2-5 players and the River`), diff === 0, { diff });
 
   // in another app for longer than an answer may take (the page's own idea of "hidden")
   const away = await p.evaluate(async () => {
@@ -142,6 +148,11 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   await p.waitForSelector('#sheet:visible'); await p.waitForTimeout(1200); await shot('result');
   const rec = await p.evaluate(() => { const g = CarcApp.state.game, top = Math.max(...g.st.scores), l = Profile.log().find((x) => x.sc === g.st.scores[0] && x.os && x.os[0] === g.st.scores[1]) || {}; return { rec: g.recorded, level: l.l, r: l.r, me: g.st.scores[0], it: g.st.scores[1], top }; });
   ok(t('it is kept as a game against Expert'), rec.rec && rec.level === 'expert' && rec.r === (rec.me > rec.it ? 'w' : rec.me < rec.it ? 'l' : 'd'), rec);
+  // 8. The River
+  down = false; await c.close(); riverAsked = 0; await open(); await seat(['you', 'expert']); await myTurn(); await mine(); await myTurn(); ok(t('the River\'s file is not fetched for a game without the River'), riverAsked === 0, { riverAsked });
+  await p.evaluate(() => { CarcApp.state.set.river = true; CarcApp.newGame(); }); await myTurn(); await mine(); await myTurn(); await p.waitForTimeout(1500); const r1 = riverAsked; down = true; await back(); await p.evaluate(() => CarcApp.newGame());
+  for (let i = 0; i < 90; i++) { await myTurn(); if ((await st()).over) break; if (i === 4) { await p.waitForTimeout(900); await shot('river-game'); } await mine(); }
+  z = await st(); const ro = await p.evaluate(() => ({ river: CarcApp.state.game.st.opts.river, told: window.__asked.filter((q) => !q.m.load).every((q) => Array.isArray(q.m.table.river)) })); ok(t('a whole game with the River without internet'), z.over && z.moves >= 80 && ro.river && ro.told && r1 >= 1, { moves: z.moves, asked: z.asked, fetched: r1, ...ro });
   down = false; ok(t('no page errors'), !errs.length, errs);
   await b.close();
 }

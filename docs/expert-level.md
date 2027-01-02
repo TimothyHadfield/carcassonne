@@ -1,31 +1,38 @@
 # The Expert level (2027-01-02)
 
-Two computers under one name: **with 2 players a trained network** (pwa 35), with 3-5 players a look-ahead without training. Plan, training and all its matches: `docs/trained-computer-plan.md` on branch `trained-computer`.
+Two computers under one name: **with 2 players a trained network** (pwa 35; with The River from pwa 36), with 3-5 players a look-ahead without training. Plan, training and all its matches: `docs/trained-computer-plan.md` on branch `trained-computer`.
 
 ## How it plays with 2 players
-A small network (32,880 weights, 0.13 MB) says how good a position is. The Expert judges all its moves one move deep, then the best 12 again: every tile the rival could draw, by how many are left, and the best of the 16 answers Hard likes most. No chance in it: same table, same move. It learned by playing against itself (rounds 0-10, 1.2 million games, 18.4 computer hours on GitHub, run 53291405633).
+A small network (33,076 weights, 0.13 MB) says how good a position is. The Expert judges all its moves one move deep, then the best 12 again: every tile the rival could draw, by how many are left, and the best of the 16 answers Hard likes most. No chance in it: same table, same move. It learned by playing against itself (rounds 0-10, 1.2 million games, 18.4 computer hours on GitHub, run 53291405633).
 
 **The counted match** (run 53326053495, read once, bar fixed before: lower bound above 55%): it beats the Expert that was here before, the look-ahead, in **98.1% of 600 games (97.0 to 99.2)**, in about half the time a move.
 
 **Bar for the page's own code, written before the run:** 300 two-player games against the site's Hard with the site's engine (`expert-bars/two`): lower 95% bound **above 90%**. **Passed** (run 53330270086, read once): it won all 300, 112 to 64 points on average, 131 ms a move (slowest 336).
 
 - **The file** `js/expert-net.bin` is fetched on the Expert's first turn in a 2-player game and kept for offline from then on. It is NOT in the offline list: who never plays the Expert never loads it, and without internet before that first turn the page says "Expert could not load". A damaged or wrong file is an error too. The look-ahead never steps in.
-- **The same player as measured:** `tests/expert-net.json` holds 48 tables with the measured player's moves; on 332 positions of 8 whole games the page's copy chose the same move every time.
+- **The same player as measured:** `tests/expert-net.json` holds 85 tables with the measured players' moves, with and without The River; on 540 positions of 12 whole games (6 of each) the page's copy chose the same move every time.
+
+### With The River
+The same network trained on for 6 rounds with The River only (run 53331399841, 15.2 computer hours), in its own file `js/expert-river.bin`, fetched only for such a game. Only with 2 players: with 3-5 nobody has measured the look-ahead there, so the page doesn't offer it.
+
+**The counted matches** (run 53350598984, read once, bars committed before the training, `docs/river-plan.md` on branch `trained-computer`): **98.6% of 600 games (97.7 to 99.5)** against the look-ahead with the same rules, 200 of 200 against Hard, 59.5% of 300 (54.9 to 64.1) against the base game's network playing The River.
+
+**Bar for the page's own code, written before the run:** 300 games with The River against the site's Hard with the site's engine (`expert-bars/river`, seeds 770000+): lower 95% bound **above 90%**. Not run yet.
 
 ## How it plays with 3-5 players
 It takes Hard's 16 best moves and plays the game on to its end over and over, every player on Hard, the tiles that are left in a new random order each time. The weaker half of the moves drops out and the rest get twice as many games, until one is left: 384 games a move.
 
 | File | What |
 |---|---|
-| `js/expert-net.js`, `js/expert-net.bin` | 2 players: the network, its thinking, its weights. Worker and tests only |
-| `js/expert-search.js` | the base rules and Hard once more on flat arrays (about 20 times faster), then the look-ahead for 3-5 players. Worker and tests only, never in the page |
+| `js/expert-net.js`, `js/expert-net.bin`, `js/expert-river.bin` | 2 players: the network, its thinking, its weights without and with The River. Worker and tests only |
+| `js/expert-search.js` | the base rules, The River and Hard once more on flat arrays (about 20 times faster), then the look-ahead for 3-5 players. Worker and tests only, never in the page |
 | `js/expert-worker.js` | runs it away from the page |
 | `js/expert.js` | page side: which games it plays, what it is told, checks its answer with the site's rules, failures |
 
 - **It is told** the board, scores, meeples, the tile in hand and how many of each tile are left. Never the order of the bag.
 - **The clock:** 1.1 s. It sees how long a game takes, shares the time left among the rounds and looks at the clock before every game (the network: before every tile the rival could draw; a move not looked at all the way does not count). A question that reaches the worker late has less time. A fast device never reaches it. No answer for 15 s counts as a failure, but only time with the page in sight counts (a phone stops the worker while you are in another app).
 - **It never turns into Hard.** A first failure is tried again quietly. If it still can't run, the game waits: "Expert could not load", with Try again and Other level. Such a game is no loss.
-- **Only** the base rules with 2-5 players, not in online rooms. The Daily game stays against Hard.
+- **Only** the base rules with 2-5 players, and The River with 2, not in online rooms. The Daily game stays against Hard.
 
 ## Bars of the look-ahead
 The bars came with the lead's order for this level, before the run, but this repo first says them in commit 7aef5dc, minutes AFTER the results were read. So nothing here proves they were fixed before: don't call them that. Next time commit the bar before the run.

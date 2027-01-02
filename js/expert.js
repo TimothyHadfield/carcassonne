@@ -12,23 +12,23 @@
   const node = typeof module !== 'undefined' && module.exports;
   const T = node ? require('./tiles.js') : self.CarcTiles;
   const E = node ? require('./engine.js') : self.CarcEngine;
-  const WORKER = 'js/expert-worker.js?v=3';
-  // The network's weights, 0.13 MB: fetched on the Expert's first turn with 2 players and kept for offline from then on.
+  const WORKER = 'js/expert-worker.js?v=4';
+  // The networks' weights, 0.13 MB each, one for the base game and one for The River: fetched on the Expert's first turn with 2 players and kept for offline from then on.
   // In two pieces on purpose: sw.js saves every file name it can read in a script for everybody.
-  const NET = 'js/expert-net.' + 'bin?v=1';
+  const NET = { base: 'js/expert-net.' + 'bin?v=2', river: 'js/expert-river.' + 'bin?v=1' };
   const THINK_MS = 1100;     // the clock for slow devices, a fast one is done long before; such a device adds up to half a second on the way (docs/expert-level.md)
   const ANSWER_MS = 15000;   // no answer after this long, with the page in sight = broken
   const SIZES = [2, 3, 4, 5];   // players it was measured with, all passed (docs/expert-level.md)
-  const BASE = T.TYPES.findIndex((t) => t.set !== 'base');
+  const KNOWN = T.TYPES.findIndex((t) => t.set === 'ic');   // land and river tiles
 
-  const rulesOk = (o) => o.farmers !== false && o.farm !== '1st' && +o.smallCity !== 2 && !o.river && !o.ic && !o.tb && !(+o.hand > 1);
-  const can = (o, players) => rulesOk(o) && SIZES.includes(players);
+  const rulesOk = (o) => o.farmers !== false && o.farm !== '1st' && +o.smallCity !== 2 && !o.ic && !o.tb && !(+o.hand > 1);
+  const can = (o, players) => rulesOk(o) && SIZES.includes(players) && (!o.river || +players === 2);   // The River: only the network, 2 players
 
   function table(st) {
-    const left = new Array(BASE).fill(0);
+    const left = new Array(KNOWN).fill(0);
     for (const t of st.bag) left[t]++;
     return {
-      n: st.n, turn: st.turn, cur: st.cur, scores: st.scores.slice(), meeples: st.meeples.slice(), left,
+      n: st.n, turn: st.turn, cur: st.cur, scores: st.scores.slice(), meeples: st.meeples.slice(), left, river: !st.opts.river ? null : st.river ? [st.river.x, st.river.y, st.river.from, st.river.turn] : [],   // the river's open end; [] once it is finished
       tiles: Object.keys(st.board).map((k) => { const b = st.board[k], [x, y] = k.split(',').map(Number); return [x, y, b.t, b.r, b.m ? b.m[0] : -1, b.m ? b.m[1] : -1]; }),
     };
   }
@@ -39,12 +39,12 @@
   }
 
   const outOfSight = () => typeof document !== 'undefined' && document.hidden;
-  const getNet = () => fetch(NET).then((r) => { if (!r.ok) throw new Error('expert: network file ' + r.status); return r.arrayBuffer(); });
-  /** start() makes the worker, hidden() says if the page is out of sight, get() fetches the network (the tests hand in
+  const getNet = (kind) => fetch(NET[kind]).then((r) => { if (!r.ok) throw new Error('expert: network file ' + r.status); return r.arrayBuffer(); });
+  /** start() makes the worker, hidden() says if the page is out of sight, get(kind) fetches a network (the tests hand in
    *  pretend ones). */
   function create(start, answerMs, hidden, get) {
     hidden = hidden || outOfSight; get = get || getNet;
-    let w = null, loading = {}, ready = false, seq = 0, file = null;
+    let w = null, loading = {}, ready = false, seq = 0; const file = {};
     const waiting = new Map();
     function end(err) {   // everything waiting fails; the next move starts a new worker
       const all = [...waiting.values()];
@@ -65,9 +65,9 @@
         begin(id);
       });
     }
-    function load(players) {
-      const two = players === 2;
-      if (loading[two]) return loading[two];
+    function load(players, river) {
+      const two = players === 2, kind = !two ? 'look' : river ? 'river' : 'base';
+      if (loading[kind]) return loading[kind];
       if (!w) try {
         const mine = w = start();
         w.onmessage = (e) => {
@@ -78,10 +78,10 @@
         };
         w.onerror = (e) => { if (e && e.preventDefault) e.preventDefault(); if (w === mine) end(new Error('expert: ' + ((e && e.message) || 'worker'))); };
       } catch (e) { w = null; return Promise.reject(e); }
-      const first = (net) => ask({ load: true, table: table(E.newGame({ players: two ? 2 : 3, seed: 1 })), net });
-      const bytes = () => wait((id) => get().then((f) => answer(id, f), (e) => { if (waiting.has(id)) end(e); }));
-      const all = !two ? first() : file ? first(file) : bytes().then((f) => first(f).then(() => { file = f; }));   // kept only once the worker took it
-      return (loading[two] = all.then(() => { ready = true; }));
+      const first = (net) => ask({ load: true, table: table(E.newGame({ players: two ? 2 : 3, seed: 1, river: kind === 'river' })), net });
+      const bytes = () => wait((id) => get(kind).then((f) => answer(id, f), (e) => { if (waiting.has(id)) end(e); }));
+      const all = !two ? first() : file[kind] ? first(file[kind]) : bytes().then((f) => first(f).then(() => { file[kind] = f; }));   // kept only once the worker took it
+      return (loading[kind] = all.then(() => { ready = true; }));
     }
     // One failure is tried again quietly, with a new worker; the second is an error.
     async function choose(st, seed) {
@@ -89,7 +89,7 @@
     }
     async function once(st, seed) {
       const tb = table(st);
-      await load(st.n);
+      await load(st.n, st.opts.river);
       const a = await ask({ table: tb, seed: seed == null ? (Math.random() * 2 ** 32) >>> 0 : seed, ms: THINK_MS, sent: Date.now() });
       try { return action(st, a.move); } catch (e) { end(e); throw e; }
     }
@@ -99,14 +99,14 @@
   }
 
   const page = node ? null : create(() => new Worker(WORKER));
-  // Keep the network for offline. The first visit has no service worker yet and a new build starts an empty store, so ask
+  // Keep the networks it has used for offline. The first visit has no service worker yet and a new build starts an empty store, so ask
   // for it by name, now and when a new one takes over.
-  let kept = false;
-  function keep() {
+  const kept = new Set();
+  function keep(kind) {
     const s = self.navigator && navigator.serviceWorker; if (!s) return;
-    const ask = () => s.ready.then((r) => { if (r.active) r.active.postMessage({ type: 'pwa:cache', urls: [new URL(NET, document.baseURI).href] }); }).catch(() => {});
-    if (!kept) { kept = true; s.addEventListener('controllerchange', ask); } ask();
+    const ask = () => s.ready.then((r) => { if (r.active) r.active.postMessage({ type: 'pwa:cache', urls: [...kept].map((k) => new URL(NET[k], document.baseURI).href) }); }).catch(() => {});
+    if (!kept.size) s.addEventListener('controllerchange', ask); kept.add(kind); ask();
   }
-  const api = { can, rulesOk, SIZES, THINK_MS, table, action, create, load: (n) => page.load(n), choose: (st, seed) => page.choose(st, seed).then((a) => { if (st.n === 2 && !kept) keep(); return a; }), stop: () => page.stop(), ready: () => page.ready };
+  const api = { can, rulesOk, SIZES, THINK_MS, table, action, create, load: (n, river) => page.load(n, river), choose: (st, seed) => page.choose(st, seed).then((a) => { const kind = st.opts.river ? 'river' : 'base'; if (st.n === 2 && !kept.has(kind)) keep(kind); return a; }), stop: () => page.stop(), ready: () => page.ready };
   if (node) module.exports = api; else self.CarcExpert = api;
 })();
