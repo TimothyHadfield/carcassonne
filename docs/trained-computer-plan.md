@@ -12,9 +12,10 @@ Branch `trained-computer`, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt
 | Hard measured | laptop | done (below) |
 | Look-ahead screen 1 | 53280777761 | done, read once: **plain look-ahead beats Hard 89.4%** |
 | Look-ahead screen 2 | 53282308268 | done, read once: it holds without a bag order (91.8%) and against another rival (84.8%); more thinking still helps |
+| Look-ahead screen 3 | 53288799326 | done, read once: stopping the look-ahead after 8 moves without any training is no better (51.6%) |
 | Speed of the net's pieces | 53282940352 | done (below) |
-| Pilot tools + tests | `node tests/net.test.js` | built, 25 checks pass |
-| Rehearsal with tiny sizes | 53286781606, 53288269417 | all 11 training rounds and the counted step ran through on GitHub; its scores mean nothing |
+| Pilot tools + tests | `node tests/net.test.js` | built, 26 checks pass |
+| Rehearsal with tiny sizes | 53286781606, 53288269417 | all 11 training rounds and the final's step ran through on GitHub. **Hint, not evidence:** even the rehearsal's barely trained net (3,000 games, then next to nothing) won 80% of 48 games (69 to 92) against halving-16x6, on rehearsal seeds |
 | **Auditor reads this plan** | | **NEXT. The pilot has not been started** |
 | Training (rounds 0-10) | not started | `git push origin trained-computer:refs/heads/net-train/one`, once |
 | dev | not started | see Launch |
@@ -68,6 +69,15 @@ The two short rows hit the time limit, which stops by the clock, not by the scor
 **What it says:** the gain is real (no order to peek at, and it holds against another rival). Thinking is far from used up: four times more still wins 72.5%.
 So steadier, cheaper looks should be worth a lot, and that is exactly what a trained judge can give. `halving-16x6` is the computer to beat.
 
+Screen 3, seeds 250000+, also without a bag order. It asks whether stopping after a few moves helps **without** a net, judged by the score plus Hard's own estimates (`cutH`), at about the same thinking time:
+
+| Match | games (wanted) | wins | 95% | margin | ms a move (the other's) |
+|---|---|---|---|---|---|
+| cutH-16x28x8 vs halving-16x6 | 188 (240) | 51.6% | 44.4 to 58.8 | -0.1 | 251 (272) |
+| cutH-16x72x2 vs halving-16x6 | 184 (240) | 18.8% | 13.3 to 24.2 | -24.3 | 192 (270) |
+
+So a shorter look-ahead alone gains nothing. If the net's version wins, the training did it.
+
 ## Options
 | | Option | Verdict |
 |---|---|---|
@@ -110,7 +120,7 @@ Rounds of self-play, like TD-Gammon. Round 0 plays Hard against Hard; rounds 1-1
 
 1. **Training:** rounds 0-10, one push. The net used afterwards is **always round 10's**, never the best-looking one.
 2. **dev (not counted), seeds 400000-400149:** net1, net2-12x16, cut-8x40x2 and cut-8x28x8 against the computer to beat, 300 games each. Chosen: the highest win share among those whose average ms a move is **at most 1.1 times the computer to beat's own** (last column of the same row, same machines). Within 2 points, the faster one.
-3. **final (counted), seeds 500000-500599:** the chosen one against the computer to beat, **1,200 games, one read. Pass = the lower 95% bound is above 50%.** Alongside, for information only: 200 games against Hard.
+3. **final (counted), seeds 500000-500599:** the chosen one against `halving-16x6` (**1,200 games**) and against `cutH-16x28x8`, its untrained twin (**800 games**, seeds 500000-500399), one read. **Pass = the lower 95% bound is above 50% in both.** Alongside, for information only: 200 games against Hard.
 
 All matches use a bag with no order (each tile is drawn at random at the moment it is drawn), seats swapped, the interval over seeds. Practice seeds start at 10,000,000, so no match board was practised on.
 
@@ -118,7 +128,7 @@ All matches use a bag with no order (each tile is drawn at random at the moment 
 - After round 3 the net alone is still clearly below Hard (upper 95% bound under 50% in the health check): training stops by itself. Report.
 - Any test, hidden-information check or legality check fails: stop, the setup is broken.
 - dev: no player reaches 50%: don't spend the final. Report; the look-ahead alone is then the answer.
-- final: lower bound at or below 50%: failed. No second player, net or seed is tried. A crashed job may be rerun with the same seeds, nothing else.
+- final: lower bound at or below 50% in either match: failed. No second player, net or seed is tried. A crashed job may be rerun with the same seeds, nothing else.
 - Job-hours reach 30 before the final: stop and report.
 - A pass is only a pass of this bar. The auditor decides from its *size* what comes next.
 
@@ -127,10 +137,10 @@ All matches use a bag with no order (each tile is drawn at random at the moment 
 |---|---|---|
 | training, rounds 0-10 | 5 | 14 on fast machines, 23 on slow ones (a playing job stops after 20 minutes, whatever it has) |
 | dev | 6 | 1 to 2 |
-| final | 6 | 1 to 2.5 |
-| **Total** | at most 6 | **16 to 28, limit 40.** Training is over 80% of it |
+| final | 6 | 2 to 4 |
+| **Total** | at most 6 | **17 to 29, limit 40.** Training is about 80% of it |
 
-Used so far: about 2.5 job-hours on the screens (limit 3), about 0.7 on speed and rehearsals. (Rehearsals: a branch `net-train/small-...`, or `"small": true` in net-run.json, which also uses other seeds.)
+Used so far: about 2.9 job-hours on the screens (limit 3), about 0.7 on speed and rehearsals. (Rehearsals: a branch `net-train/small-...`, or `"small": true` in net-run.json, which also uses other seeds.)
 
 **Launch (only after the lead's go; never push to main).**
 1. Once: `git push origin trained-computer:refs/heads/net-train/one`. Each round's `report.json` is in the run's summary.

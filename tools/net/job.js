@@ -16,11 +16,11 @@ const STEPS = {
     ['roll-8x48 vs Hard, no bag order', S.roll(8, 48), X.hard, 100, true], ['roll-8x48 vs look2-12', S.roll(8, 48), S.look2(12), 150, true],
     ['halving-16x6 vs roll-8x48', S.halving(16, 6), S.roll(8, 48), 200, true], ['roll-8x192 vs roll-8x48', S.roll(8, 192), S.roll(8, 48), 100, true]] },
   // the rehearsal showed that stopping the look-ahead after a few moves helps even with a net that knows next to nothing:
-  // how good is that with NO net? The winner becomes the computer to beat.
+  // how good is that with NO net? (read 2027-01-02, run 53288799326: as good as halving-16x6, so the final plays both)
   screenthree: { parts: 2, seed: 250000, minutes: 14, matches: () => [['cutH-16x28x8 vs halving-16x6', N.cut(new N.HardJudge(), 16, 28, 8), S.halving(16, 6), 120, true], ['cutH-16x72x2 vs halving-16x6', N.cut(new N.HardJudge(), 16, 72, 2), S.halving(16, 6), 120, true]] },
   // the pilot: {"step": "dev", "trainRun": "<run id>"} picks one of NETS (not counted); {"step": "final", "trainRun": "<id>", "player": "<name>"} counts
   dev: { parts: 6, seed: 400000, minutes: 60, matches: () => Object.keys(NETS).map((k) => [k + ' vs ' + CHAMP[0], NETS[k](theNet()), CHAMP[1], 150, true]) },
-  final: { parts: 6, seed: 500000, minutes: 60, matches: () => { const k = cfg().player; if (!NETS[k]) throw new Error('unknown player ' + k); return [['COUNTED: ' + k + ' vs ' + CHAMP[0], NETS[k](theNet()), CHAMP[1], 600, true], [k + ' vs Hard (for information)', NETS[k](theNet()), X.hard, 100, true]]; } },
+  final: { parts: 6, seed: 500000, minutes: 60, matches: () => { const k = cfg().player; if (!NETS[k]) throw new Error('unknown player ' + k); return [['COUNTED: ' + k + ' vs ' + CHAMP[0], NETS[k](theNet()), CHAMP[1], 600, true], ['COUNTED: ' + k + ' vs the same without training', NETS[k](theNet()), N.cut(new N.HardJudge(), 16, 28, 8), 400, true], [k + ' vs Hard (for information)', NETS[k](theNet()), X.hard, 100, true]]; } },
 };
 const theNet = () => N.load('in/net-10/net.json');   // always the last round's net
 // the computer to beat: the best plain look-ahead
