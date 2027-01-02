@@ -47,7 +47,7 @@ class Net {
   }
 }
 const END = new X.State(2);
-const { worth, shuffled } = require('./search.js');
+const { worth, shuffled, best } = require('./search.js');
 
 const A = new X.State(2), M1 = new X.Moves();
 // Every legal move with the net's value, best first.
@@ -80,10 +80,23 @@ function net2(net, k, j) {
 // Look-ahead with the net as judge (2 players): each of my k best moves is played on for d moves with both sides on Hard,
 // then the net says how it stands. The games are spread as in search.js halving: k moves get `first` games, the better half
 // twice as many more, and so on.
+// The judge WITHOUT any training: the score as it stands plus Hard's own estimate of every open feature, turned into a win
+// chance with a spread that shrinks as the tiles run out (20 points at the start; the constants are guesses, never tuned).
+// It answers the same question as a Net, so `cut` with it shows what the look-ahead gives by itself.
+class HardJudge {
+  constructor() { this.a = new Int32Array(LIST); this.b = new Int32Array(LIST); this.g = new Int32Array(7); this.x = new Float32Array(FX); }
+  fresh() { C.newBag(); }
+  value(S, p) {
+    if (S.leftN === 0 && S.cur < 0) { END.copy(S).finish(); return worth(END, p); }
+    const k = C.describe(S, p, this.a, this.b, this.g); let m = this.g[0] - this.g[1];
+    for (let i = 0; i < k; i++) { this.x.fill(0); C.expand(this.a[i], this.b[i], this.g[2], this.x); m += 10 * this.x[36]; }
+    return 1 / (1 + Math.exp(-m / (1 + 10 * Math.sqrt(this.g[2] / 71)))) + m / 100;
+  }
+}
 const C2 = new X.State(2), M3 = new X.Moves(), CG = { S: C2, bag: null };
 function cut(net, k, first, d) {
   return (S, rand) => {
-    const p = S.turn; let L = rankNet(net, S).slice(0, k).map((m) => ({ m, s: 0 })), n = first;
+    const p = S.turn; let L = (net instanceof Net ? rankNet(net, S).slice(0, k) : best(S, k)).map((m) => ({ m, s: 0 })), n = first;
     while (L.length > 1) {
       for (let g = 0; g < n; g++) {
         const bag = shuffled(S, rand);
@@ -100,4 +113,4 @@ function cut(net, k, first, d) {
 }
 const load = (file) => new Net(JSON.parse(require('fs').readFileSync(file, 'utf8')));
 const save = (net, info) => JSON.stringify({ h1: net.L.h1, h2: net.L.h2, h3: net.L.h3, info, w: Array.from(net.w, (v) => +v.toPrecision(6)) });
-module.exports = { Net, layout, rankNet, net1, net2, cut, load, save, MARGIN };
+module.exports = { Net, HardJudge, layout, rankNet, net1, net2, cut, load, save, MARGIN };

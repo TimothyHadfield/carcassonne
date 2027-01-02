@@ -14,6 +14,7 @@ Branch `trained-computer`, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt
 | Look-ahead screen 2 | 53282308268 | done, read once: it holds without a bag order (91.8%) and against another rival (84.8%); more thinking still helps |
 | Speed of the net's pieces | 53282940352 | done (below) |
 | Pilot tools + tests | `node tests/net.test.js` | built, 25 checks pass |
+| Rehearsal with tiny sizes | 53286781606, 53288269417 | all 11 training rounds and the counted step ran through on GitHub; its scores mean nothing |
 | **Auditor reads this plan** | | **NEXT. The pilot has not been started** |
 | Training (rounds 0-10) | not started | `git push origin trained-computer:refs/heads/net-train/one`, once |
 | dev | not started | see Launch |
@@ -129,7 +130,7 @@ All matches use a bag with no order (each tile is drawn at random at the moment 
 | final | 6 | 1 to 2.5 |
 | **Total** | at most 6 | **16 to 28, limit 40.** Training is over 80% of it |
 
-Used so far: about 2.5 job-hours on the screens (limit 3), 0.1 on speed.
+Used so far: about 2.5 job-hours on the screens (limit 3), about 0.7 on speed and rehearsals. (Rehearsals: a branch `net-train/small-...`, or `"small": true` in net-run.json, which also uses other seeds.)
 
 **Launch (only after the lead's go; never push to main).**
 1. Once: `git push origin trained-computer:refs/heads/net-train/one`. Each round's `report.json` is in the run's summary.

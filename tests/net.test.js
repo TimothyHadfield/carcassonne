@@ -69,7 +69,7 @@ ok(after.points < before.points && after.win < before.win, `trainer: learns (poi
 }
 
 // ---- hidden information: nobody may care about the order of the bag; the planted peek must be caught
-const players = { Hard: [X.hard, 4], look2: [S.look2(5), 9], roll: [S.roll(3, 2), 12], halving: [S.halving(4, 1), 12], net1: [N.net1(net), 9], net2: [N.net2(net, 2, 2), 24], cut: [N.cut(net, 4, 1, 3), 12] };
+const players = { Hard: [X.hard, 4], look2: [S.look2(5), 9], roll: [S.roll(3, 2), 12], halving: [S.halving(4, 1), 12], net1: [N.net1(net), 9], net2: [N.net2(net, 2, 2), 24], cut: [N.cut(net, 4, 1, 3), 12], 'cut without a net': [N.cut(new N.HardJudge(), 4, 1, 3), 12] };
 for (const k in players) { const q = F.orderMatters(players[k][0], [11, 12], players[k][1]); ok(q.asked >= 4 && q.changed === 0, `${k}: same move whatever the order of the bag (${q.asked} positions, ${q.changed} changed)`); }
 const peek = F.orderMatters(F.peeker(12), [11, 12], 4); ok(peek.changed >= 3, `planted peek at the next tile is caught (${peek.changed} of ${peek.asked} positions changed)`);
 {

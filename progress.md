@@ -1,6 +1,7 @@
 # Carcassonne — progress
 
 ## START HERE
+**Trained computer (branch `trained-computer` only, nothing live):** read `docs/trained-computer-plan.md`, "WHERE IT STANDS".
 2027-01-01 (pwa 30): **shared kits swapped: `online.js` e980ca45, profile 2.5.2, fx 1.0.4** (nobody waits after the host's page reloads right after a friend's move; leaving takes at most about 3 s). `js/app.js`: Back while the host hasn't answered stops the join, and a join that was left says nothing (`r.left`).
 2026-12-30 (pwa 23): **blue and orange buttons stay readable when pointed at or just tapped** (new-user test: dark text on dark). `.btn:hover:not(:disabled)` outranked `.btn.primary` / `.btn.warm`, so each has its own hover rule now; a new filled button class needs one too. `node tests/hover.ui.mjs` (serves itself; failed on the old css).
 2026-12-14 (pwa 20): **game log + challenge games** (profile kit 2.0, copied unchanged). `logSync()` in `js/app.js` runs on every `renderPlay()`; names and per-game numbers are `LOG`/`details` in `js/carcprofile.js`. A challenge game has no Undo, Hint, hint numbers, study mode or bag counts. The game the site deals by itself on a first visit and pass-the-phone games are never a challenge. Online challenge games are not checked on live Firebase. Test: `node tests/challenge-ui.mjs <url> <outDir>`.
