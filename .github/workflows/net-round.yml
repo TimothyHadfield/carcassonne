@@ -1,0 +1,71 @@
+# One practice round: 5 short jobs play, 1 job learns. Called by net-train.yml.
+name: net-round
+
+on:
+  workflow_call:
+    inputs:
+      round:
+        required: true
+        type: number
+      data:   # the practice games of this round and the two before
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      max-parallel: 5
+      matrix:
+        part: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        if: inputs.round > 0
+        with:
+          pattern: net-*
+          path: in
+      # one artifact alone is unpacked without its own folder
+      - run: if [ -f in/net.json ]; then mkdir in/net-0; mv in/net.json in/report.json in/net-0/; fi
+      - run: node tools/net/round.js play ${{ inputs.round }} ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: data-${{ inputs.round }}-${{ matrix.part }}
+          path: out/
+          retention-days: 14
+          compression-level: 3
+
+  learn:
+    needs: play
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: net-*
+          path: in
+      - run: if [ -f in/net.json ]; then mkdir in/net-0; mv in/net.json in/report.json in/net-0/; fi
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ${{ inputs.data }}
+          path: in
+      - run: node tools/net/round.js learn ${{ inputs.round }}
+      - run: cat out/report.json >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: net-${{ inputs.round }}
+          path: out/
+          retention-days: 90

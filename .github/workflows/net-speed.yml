@@ -1,0 +1,18 @@
+# Two minutes: how fast the pilot's pieces are on GitHub's computers. Push a branch named net-speed/<name>.
+name: net-speed
+on:
+  push:
+    branches: ['net-speed/**']
+permissions:
+  contents: read
+jobs:
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/net.test.js
+      - run: node tools/net/speed.js | tee -a "$GITHUB_STEP_SUMMARY"

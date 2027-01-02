@@ -1,0 +1,45 @@
+// One round of practice: many short jobs play games, one job learns from them (.github/workflows/net-train.yml).
+//   node tools/net/round.js play <round> <part>   4 processes of games with the net of the round before -> out/
+//   node tools/net/round.js learn <round>         trains on this round and the two before -> out/net.json, out/report.json
+// Round 0 plays Hard and starts a fresh net. Files of earlier jobs are in in/.
+// PILOT=small (rehearsal) makes everything tiny.
+'use strict';
+const fs = require('fs'), path = require('path'), { fork } = require('child_process');
+const X = require('./fast.js'), N = require('./net.js'), D = require('./data.js'), Tr = require('./train.js'), A = require('./arena.js');
+const PROCS = +process.env.PROCS || 4, small = process.env.PILOT === 'small';
+const SIZE = { h: [48, 24, 64], parts: 5, games: 5500, firstGames: 5500, steps: 12000, batch: 512, window: 3, heldOut: 60, check: 200, minutes: 30 };
+if (small) Object.assign(SIZE, { parts: 1, games: 12, firstGames: 150, steps: 60, heldOut: 10, check: 4 });
+const SEED = 10000000;   // practice seeds: 10,000,000 + round * 1,000,000; no match uses seeds above 1,000,000
+
+const files = (dir, re) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).map((f) => path.join(dir, String(f))).filter((f) => re.test(path.basename(f))).sort() : []);
+const netOf = (r) => files('in', /^net\.json$/).find((f) => path.basename(path.dirname(f)) === 'net-' + r);
+
+function playSlot(round, slot) {
+  const f = round > 0 ? netOf(round - 1) : null; if (round > 0 && !f) throw new Error('no net of round ' + (round - 1));
+  const net = f ? N.load(f) : null, games = round ? SIZE.games : SIZE.firstGames, t0 = Date.now(), recs = [], held = []; let n = 0;
+  for (; n < games && Date.now() - t0 < SIZE.minutes * 60000; n++) D.gameRecords(net, SEED + round * 1000000 + slot * 20000 + n, n < SIZE.heldOut ? held : recs);
+  fs.mkdirSync('out', { recursive: true }); D.write(`out/data-${round}-${slot}.bin`, recs); D.write(`out/held-${round}-${slot}.bin`, held);
+  console.log(JSON.stringify({ round, slot, games: n, wanted: games, positions: recs.length, minutes: +((Date.now() - t0) / 60000).toFixed(1) }));
+}
+// games against Hard, a small health check (never used to pick anything but "broken or not")
+function checkSlot(slot) {
+  const net = N.net1(N.load('out/net.json')), rows = []; for (let i = slot; i < SIZE.check; i += PROCS) rows.push(A.pair(net, X.hard, 300000 + i, null, true));
+  fs.writeFileSync(`out/check-${slot}.json`, JSON.stringify(rows));
+}
+const each = (args) => Promise.all(Array.from({ length: PROCS }, (_, j) => new Promise((ok, no) => fork(__filename, args(j)).on('exit', (x) => (x ? no(new Error('a process failed')) : ok())))));
+
+async function learn(round) {
+  const t0 = Date.now(), use = []; for (let r = Math.max(0, round - SIZE.window + 1); r <= round; r++) use.push(...files('in', new RegExp(`^data-${r}-\\d+\\.bin$`)));
+  const data = D.load(use), held = D.load(files('in', new RegExp(`^held-${round}-\\d+\\.bin$`))), from = round ? JSON.parse(fs.readFileSync(netOf(round - 1), 'utf8')) : Tr.start(...SIZE.h, 1);
+  const before = Tr.measure(from, held), net = Tr.fit(from, data, { steps: SIZE.steps, batch: SIZE.batch, lr: round ? 5e-4 : 1e-3, lrEnd: 5e-5, threads: PROCS, seed: 1 + round, print: 1 }), after = Tr.measure(net, held);
+  const info = { round, files: use.length, positions: data.n, before, after, trainMinutes: +((Date.now() - t0) / 60000).toFixed(1) };
+  fs.mkdirSync('out', { recursive: true }); fs.writeFileSync('out/net.json', N.save(new N.Net(net), info));
+  await each((j) => ['check', j]); let rows = []; for (let j = 0; j < PROCS; j++) { rows.push(...JSON.parse(fs.readFileSync(`out/check-${j}.json`, 'utf8'))); fs.unlinkSync(`out/check-${j}.json`); }
+  info.vsHard = A.summary(rows); fs.writeFileSync('out/report.json', JSON.stringify(info, null, 1)); console.log(JSON.stringify(info));
+  if (!small && round >= 3 && info.vsHard.hi < 50) { console.log('STOP: still clearly below Hard after round 3'); process.exitCode = 1; }
+}
+if (require.main === module) {
+  const [, , what, a, b] = process.argv, fail = (e) => { console.error(e); process.exitCode = 1; };
+  if (what === 'play') each((j) => ['slot', a, +b * PROCS + j]).catch(fail); else if (what === 'slot') playSlot(+a, +b); else if (what === 'learn') learn(+a).catch(fail); else if (what === 'check') checkSlot(+a);
+}
+module.exports = { SIZE, SEED };

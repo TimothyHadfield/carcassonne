@@ -47,7 +47,7 @@ class Net {
   }
 }
 const END = new X.State(2);
-const { worth } = require('./search.js');
+const { worth, shuffled } = require('./search.js');
 
 const A = new X.State(2), M1 = new X.Moves();
 // Every legal move with the net's value, best first.
@@ -77,5 +77,27 @@ function net2(net, k, j) {
     return pick;
   };
 }
+// Look-ahead with the net as judge (2 players): each of my k best moves is played on for d moves with both sides on Hard,
+// then the net says how it stands. The games are spread as in search.js halving: k moves get `first` games, the better half
+// twice as many more, and so on.
+const C2 = new X.State(2), M3 = new X.Moves(), CG = { S: C2, bag: null };
+function cut(net, k, first, d) {
+  return (S, rand) => {
+    const p = S.turn; let L = rankNet(net, S).slice(0, k).map((m) => ({ m, s: 0 })), n = first;
+    while (L.length > 1) {
+      for (let g = 0; g < n; g++) {
+        const bag = shuffled(S, rand);
+        for (const q of L) {
+          C2.copy(S).play(q.m.c, q.m.r, q.m.f); CG.bag = bag.slice(); let who = p;
+          for (let i = 0; i < d; i++) { X.nextTile(CG); if (C2.over) break; who = C2.turn; const j = X.hardIndex(C2, M3, rand, false); C2.play(M3.c[j], M3.r[j], M3.f[j]); }
+          if (C2.over) q.s += worth(C2, p); else { net.fresh(); const v = net.value(C2, who); q.s += who === p ? v : 1 - v; }
+        }
+      }
+      L.sort((a, b) => b.s - a.s); L = L.slice(0, Math.ceil(L.length / 2)); n *= 2;
+    }
+    return L[0].m;
+  };
+}
+const load = (file) => new Net(JSON.parse(require('fs').readFileSync(file, 'utf8')));
 const save = (net, info) => JSON.stringify({ h1: net.L.h1, h2: net.L.h2, h3: net.L.h3, info, w: Array.from(net.w, (v) => +v.toPrecision(6)) });
-module.exports = { Net, layout, rankNet, net1, net2, save, MARGIN };
+module.exports = { Net, layout, rankNet, net1, net2, cut, load, save, MARGIN };

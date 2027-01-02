@@ -1,0 +1,65 @@
+# The pilot's training (docs/trained-computer-plan.md): rounds 0-10, one after the other, at most 5 jobs at once.
+# Start it ONCE, after the auditor's go: push a branch named net-train/<name>.
+name: net-train
+
+on:
+  push:
+    branches: ['net-train/**']
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/net.test.js
+  r0:
+    needs: tests
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 0, data: 'data-0-*' }
+  r1:
+    needs: r0
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 1, data: 'data-{0,1}-*' }
+  r2:
+    needs: r1
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 2, data: 'data-{0,1,2}-*' }
+  r3:
+    needs: r2
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 3, data: 'data-{1,2,3}-*' }
+  r4:
+    needs: r3
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 4, data: 'data-{2,3,4}-*' }
+  r5:
+    needs: r4
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 5, data: 'data-{3,4,5}-*' }
+  r6:
+    needs: r5
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 6, data: 'data-{4,5,6}-*' }
+  r7:
+    needs: r6
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 7, data: 'data-{5,6,7}-*' }
+  r8:
+    needs: r7
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 8, data: 'data-{6,7,8}-*' }
+  r9:
+    needs: r8
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 9, data: 'data-{7,8,9}-*' }
+  r10:
+    needs: r9
+    uses: ./.github/workflows/net-round.yml
+    with: { round: 10, data: 'data-{8,9,10}-*' }
