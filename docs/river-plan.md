@@ -6,8 +6,8 @@ Goal, in Tim's words: `docs/trained-computer-plan.md`. Today both expansions hav
 | Step | Run | Result |
 |---|---|---|
 | Rules of The River in `tools/net/fast.js` | `node tests/net.test.js`, 29 checks | built: 24 whole site games with the River replayed, same legal moves, scores and Hard values |
-| River training, rounds 1-6 | 53331399841 (branch `net-river/one`) | started 2027-01-02, after this plan was committed |
-| River matches (counted) | not started | see Launch |
+| River training, rounds 1-6 | 53331399841 (branch `net-river/one`) | **done**, all 127 jobs fine, 15.2 job-hours (12 expected). The net alone against Hard, 400 games a round: 99.3 to 99.8% from round 1 on. **Little growth:** against three rounds earlier 53.4% (48.8 to 58.0) in round 3 (that is against the base game's net), 57.6%, 47.9%, 52.5% (47.9 to 57.1) in round 6 |
+| River matches (counted) | branch `net-run/river` | started 2027-01-02; no dev, the form was fixed before the training |
 | Inns & Cathedrals | not started | after the River's result |
 | 3-5 players | not started | later |
 
