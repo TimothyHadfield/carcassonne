@@ -79,7 +79,7 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   await myTurn(); await p.waitForTimeout(900); await shot('game');
   const g = await st(), asked = await p.evaluate(() => window.__asked.filter((q) => !q.m.load).map((q) => ({ keys: Object.keys(q.m).sort().join(), table: Object.keys(q.m.table).sort().join(), moves: q.moves, tiles: q.m.table.tiles.length, cur: q.m.table.cur })));
   ok(t('Expert answers every turn, one question a move, and the page says it is placing'), g.asked >= 4 && asked.every((q) => q.tiles === q.moves + 1) && new Set(asked.map((q) => q.moves)).size === asked.length && thinking, { asked: g.asked, made: g.made });
-  ok(t('told only the table: counts of tiles, no order'), asked.every((q) => q.keys === 'id,ms,seed,table' && q.table === 'cur,left,meeples,n,scores,tiles,turn'));
+  ok(t('told only the table: counts of tiles, no order'), asked.every((q) => q.keys === 'id,ms,seed,sent,table' && q.table === 'cur,left,meeples,n,scores,tiles,turn'));
   ok(t('its thinking code is not in the page at all'), await p.evaluate(() => typeof window.CarcExpertSearch === 'undefined') && g.made === 1);
   console.log('     longest pause of the page while it played', Math.round(await p.evaluate(() => window.__gap)), 'ms');
 
