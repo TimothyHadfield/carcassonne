@@ -11,4 +11,4 @@ Until now our computers only met each other, and all of them were raised on Hard
 | Run | Result |
 |---|---|
 | tries (`outsider/try...`, 4 seeds, not counted) | 53332667391 works: 8 games, scores equal after every move (we won 7). Three tries before it only failed to build |
-| counted | started 2027-01-02, branch outsider/match |
+| **counted** | **PASSED**, 53332919101, read once: **94.0% of 200 games (90.8 to 97.2)**, 109 to 77 points on average, 138 ms a move against their 62; scores equal after every move. Its first 4 seeds are the try's 8 games (one of them lost). 0.1 job-hours |
