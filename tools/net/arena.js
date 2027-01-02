@@ -32,7 +32,17 @@ function pair(a, b, seed, time, late, timeB) {
   const tb = timeB || { ms: 0, n: 0, max: 0 };
   const s = game([a, b], seed, time && [time, tb], late), t = game([b, a], seed, time && [tb, time], late);
   const w = (d) => (d > 0 ? 1 : d === 0 ? 0.5 : 0), d1 = s[0] - s[1], d2 = t[1] - t[0];
-  return [(w(d1) + w(d2)) / 2, (d1 + d2) / 2];
+  return [(w(d1) + w(d2)) / 2, (d1 + d2) / 2, (s[0] + t[1]) / 2, (s[1] + t[0]) / 2];
+}
+// More than two at the table: one a, the rest b, two games with a in different seats. Share of the win, margin over the
+// best other, a's points, the others' average points.
+function crowd(a, b, n, seed, time, late, timeB) {
+  const tb = timeB || { ms: 0, n: 0, max: 0 }, row = [0, 0, 0, 0];
+  for (let k = 0; k < 2; k++) {
+    const me = (seed + k) % n, who = Array.from({ length: n }, (_, i) => (i === me ? a : b)), s = Array.from(game(who, seed, time && who.map((_, i) => (i === me ? time : tb)), late));
+    const top = Math.max(...s), rest = s.filter((_, i) => i !== me); row[0] += (s[me] === top ? 1 / s.filter((v) => v === top).length : 0) / 2; row[1] += (s[me] - Math.max(...rest)) / 2; row[2] += s[me] / 2; row[3] += rest.reduce((x, y) => x + y, 0) / rest.length / 2;
+  }
+  return row;
 }
 // rows [[share, margin], ...] -> summary
 function summary(rows) {
@@ -40,4 +50,4 @@ function summary(rows) {
   const [w, wi] = stat(0), [d, di] = stat(1), f = (x) => +(100 * x).toFixed(2);
   return { games: 2 * n, winPct: f(w), lo: f(w - wi), hi: f(w + wi), margin: +d.toFixed(2), marginCi: +di.toFixed(2) };
 }
-module.exports = { game, pair, summary, stream, legal };
+module.exports = { game, pair, crowd, summary, stream, legal };

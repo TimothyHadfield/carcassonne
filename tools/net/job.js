@@ -21,6 +21,11 @@ const STEPS = {
   // the pilot: {"step": "dev", "trainRun": "<run id>"} picks one of NETS (not counted); {"step": "final", "trainRun": "<id>", "player": "<name>"} counts
   dev: { parts: 6, seed: 400000, minutes: 60, matches: () => Object.keys(NETS).map((k) => [k + ' vs ' + CHAMP[0], NETS[k](theNet()), CHAMP[1], 150, true]) },
   final: { parts: 6, seed: 500000, minutes: 60, matches: () => { const f = form(); return [['COUNTED: ' + cfg().player + ' vs ' + CHAMP[0], f(theNet()), CHAMP[1], 300, true], [cfg().player + ' vs the same without training (for information)', f(theNet()), N.cut(new N.HardJudge(), 16, 28, 8), 100, true], [cfg().player + ' vs Hard (for information)', f(theNet()), X.hard, 100, true]]; } },
+  // not counted: (1) the final's 200 games against Hard once more (same seeds, same moves) for the average points, (2) is the
+  // net of 2-player games any good with 3-5 players? One net1 (the only form that takes more players) among Hards, and among
+  // look-aheads as they play on the site
+  probe: { parts: 2, seed: 500000, minutes: 25, matches: () => [['points: net2-12x16 vs Hard, the final again', N.net2(theNet(), 12, 16), X.hard, 100, true],
+    ...[3, 4, 5].flatMap((n) => [[`${n} players: net1 among Hards`, N.net1(theNet()), X.hard, 150, true, n], [`${n} players: net1 among halving-16x6`, N.net1(theNet()), CHAMP[1], 60, true, n]])] },
   // is it still growing? round 10 against round 3, both in the chosen form
   growth: { parts: 6, seed: 600000, minutes: 60, matches: () => [[cfg().player + ': round 10 vs round 3', form()(theNet()), form()(theNet(3)), 150, true]] },
 };
@@ -33,11 +38,11 @@ const cfg = () => JSON.parse(fs.readFileSync(process.env.RUN_FILE || path.join(_
 
 // one process: its share of the seeds; stops at the time limit, whatever the scores are
 function child(step, slot, slots) {
-  const o = STEPS[step], M = o.matches().map((m) => (cfg().small ? [...m.slice(0, 3), Math.min(m[3], slots), m[4]] : m)), rows = {}, time = {}, other = {}, t0 = Date.now(), most = Math.max(...M.map((m) => m[3]));
+  const o = STEPS[step], M = o.matches().map((m) => (cfg().small ? [...m.slice(0, 3), Math.min(m[3], slots), ...m.slice(4)] : m)), rows = {}, time = {}, other = {}, t0 = Date.now(), most = Math.max(...M.map((m) => m[3]));
   for (const [k] of M) { rows[k] = []; time[k] = { ms: 0, n: 0, max: 0 }; other[k] = { ms: 0, n: 0, max: 0 }; }
-  for (let i = slot; i < most; i += slots) for (const [k, a, b, n, late] of M) {
+  for (let i = slot; i < most; i += slots) for (const [k, a, b, n, late, seats] of M) {
     if (i >= n || Date.now() - t0 > o.minutes * 60000) continue;
-    rows[k].push([i, ...A.pair(a, b, (cfg().small ? 50000000 : 0) + o.seed + i, time[k], late, other[k])]);
+    const seed = (cfg().small ? 50000000 : 0) + o.seed + i; rows[k].push([i, ...(seats ? A.crowd(a, b, seats, seed, time[k], late, other[k]) : A.pair(a, b, seed, time[k], late, other[k]))]);
   }
   fs.mkdirSync('out', { recursive: true }); fs.writeFileSync(`out/${step}-${slot}.json`, JSON.stringify({ step, rows, time, other, wanted: M.map((m) => [m[0], m[3]]), minutes: (Date.now() - t0) / 60000 }));
 }
@@ -48,8 +53,8 @@ function merge(dir) {
     const j = JSON.parse(fs.readFileSync(f, 'utf8')); want = Object.fromEntries(j.wanted); hours += j.minutes / 60;
     for (const k in j.rows) { (rows[k] = rows[k] || []).push(...j.rows[k]); for (const [all, one] of [[time, j.time[k]], [other, (j.other || {})[k]]]) { const t = all[k] = all[k] || { ms: 0, n: 0, max: 0 }; if (one) { t.ms += one.ms; t.n += one.n; t.max = Math.max(t.max, one.max); } } }
   });
-  walk(dir); console.log('| match | games (wanted) | wins % | 95% | margin | ms a move (slowest) | the other\'s ms |\n|---|---|---|---|---|---|---|');
-  for (const k in rows) { const s = A.summary(rows[k].map((r) => r.slice(1))); console.log(`| ${k} | ${s.games} (${2 * want[k]}) | ${s.winPct} | ${s.lo} to ${s.hi} | ${s.margin} ± ${s.marginCi} | ${(time[k].ms / time[k].n).toFixed(1)} (${time[k].max.toFixed(0)}) | ${(other[k].ms / Math.max(1, other[k].n)).toFixed(1)} |`); }
+  walk(dir); console.log('| match | games (wanted) | wins % | 95% | margin | ms a move (slowest) | the other\'s ms | average points |\n|---|---|---|---|---|---|---|---|');
+  for (const k in rows) { const s = A.summary(rows[k].map((r) => r.slice(1))), av = (q) => (rows[k].reduce((a, r) => a + r[q], 0) / rows[k].length).toFixed(1); console.log(`| ${k} | ${s.games} (${2 * want[k]}) | ${s.winPct} | ${s.lo} to ${s.hi} | ${s.margin} ± ${s.marginCi} | ${(time[k].ms / time[k].n).toFixed(1)} (${time[k].max.toFixed(0)}) | ${(other[k].ms / Math.max(1, other[k].n)).toFixed(1)} | ${av(3)} – ${av(4)} |`); }
   console.log(`\nprocess-hours used: ${hours.toFixed(2)}`);
 }
 if (require.main === module) {

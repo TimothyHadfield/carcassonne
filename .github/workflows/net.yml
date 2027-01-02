@@ -4,6 +4,7 @@
 #   {"step": "screen"}, {"step": "screentwo"}                       plain look-ahead (both read 2027-01-02)
 #   {"step": "dev", "trainRun": "<run id>"}                         choosing how the net plays (not counted)
 #   {"step": "final", "trainRun": "<run id>", "player": "<name>"}   THE counted match, once
+#   {"step": "probe", "trainRun": "<run id>"}                       points of the final, and the net with 3-5 players
 #   {"step": "growth", "trainRun": "<run id>", "player": "<name>"}  round 10 against round 3
 name: net
 
@@ -39,7 +40,7 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 3
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     steps:
