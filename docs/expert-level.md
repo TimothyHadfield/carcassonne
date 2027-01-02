@@ -34,14 +34,16 @@ Measured on GitHub, run 53292034090, read once. **All four sizes pass.**
 The last row is no bar. It shows what the clock costs: **a device slow enough to be cut to a third is clearly weaker**, still above Hard.
 
 ## Time
-`node tests/expert-time.mjs` on GitHub, run 53292390987: 144 positions with 2, 3 and 5 players, asked as the page asks.
+`node tests/expert-time.mjs` on GitHub (full speed: run 53292390987; slowed: run 53302177581, three computers side by side): 144 positions with 2, 3 and 5 players, asked as the page asks.
 
 | Browser | middle | longest | games a move (of about 373) |
 |---|---|---|---|
 | Safari's engine | 118 ms | 201 ms | 373 |
 | Chrome | 181 ms | 302 ms | 373 |
-| Safari's engine, held to a quarter of one processor | 389 ms | **1,702 ms** | 321 |
-| Chrome, held to a quarter of one processor | 498 ms | **1,217 ms** | 320 |
+| Safari's engine, held to a quarter of one processor | 497 to 697 ms | **1,002 / 1,190 / 1,196 ms** | 309 to 346 |
+| Chrome, held to a quarter of one processor | 685 to 894 ms | **1,003 / 1,006 / 1,187 ms** | 300 to 348 |
+
+Why the clock was changed (pwa 34): with a clock of 1.5 s one slowed run had a move of 2,199 ms. Looked at from inside the worker (run 53300282914, old clock: worst 1,595), three things add up on such a device: it stands still for 100 to 800 ms at a time (the processor is taken away), a question can wait up to 500 ms before the worker starts on it, both mostly in the first few moves after loading, and the old clock was looked at only after up to 16 games. Stalls can't be prevented, so the clock is shorter, and late questions get less time. The 2,199 ms move itself was not caught again. At full speed nothing changed: 284 positions, same move and same number of games as the old code.
 
 **NOT measured:** a real iPhone.
 
