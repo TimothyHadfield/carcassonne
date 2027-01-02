@@ -4,12 +4,12 @@
  */
 (function () {
   'use strict';
-  const T = self.CarcTiles, E = self.CarcEngine, AI = self.CarcAI, O = self.CarcOdds, RD = self.CarcRender;
+  const T = self.CarcTiles, E = self.CarcEngine, AI = self.CarcAI, O = self.CarcOdds, RD = self.CarcRender, EX = self.CarcExpert;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const KEY = 'carcassonne:v1';
   const BAG = 71;
-  const LEVEL_NAME = { you: 'You', easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+  const LEVEL_NAME = { you: 'You', easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
 
   // ---------------------------------------------------------------- state
   const DEFAULTS = {
@@ -195,7 +195,7 @@
     if (S.tab === 'settings') renderSettings();
   }
   async function createRoom() {
-    const n = getNet(); if (!n || netBusy) return;
+    const n = getNet(); if (!n || netBusy || S.set.seats.includes('expert')) return;   // (the Expert doesn't play online)
     netBusy = true; netErr = ''; renderSettings();
     const name = S.set.oname || 'Player';
     const seats = S.set.seats.map((k, i) => (k === 'you' ? 'human' : { kind: 'computer', name: LEVEL_NAME[k] }));
@@ -253,9 +253,11 @@
   // kind: undefined (Settings' seats and rules), 'daily' (today's game vs Hard, standard rules, same bag
   // for everyone) or 'tut' (the guided first game vs Easy, a fixed bag).
   function newGame(kind, auto) {
+    if (!kind && !expertOk(S.set.seats)) { setTab('settings'); return; }   // Settings doesn't offer this; never start a game the Expert can't play
     if (S.game && S.game.online) leaveOnline();
     if (S.game && S.game.review) endReview();
-    recordQuit(S.game);   // leaving a game after your first tile counts as a loss
+    if (expertDown(S.game)) { S.game.recorded = true; if (PF()) Profile.cancel('g'); }   // it can't go on: not your loss
+    else recordQuit(S.game);   // leaving a game after your first tile counts as a loss
     gen++;
     let seats = S.set.seats.slice(), o = { farmers: S.set.farmers, farm: S.set.farm, smallCity: S.set.smallCity, river: !!S.set.river, ic: !!S.set.ic, tb: !!S.set.tb, hand: S.set.river ? 1 : +S.set.hand || 1, seed: (Math.random() * 2 ** 31) >>> 0 };
     let day = null;
@@ -307,6 +309,7 @@
 
   function tick() {
     const g = S.game;
+    if (thinking && thinking.gen !== gen) { thinking = null; EX.stop(); }   // that game or that position is gone
     if (!g) return;
     if (g.review) { renderPlay(); return; }
     if (g.st.over) {
@@ -331,12 +334,28 @@
     if (isHumanTurn() || g.online) { renderPlay(); turnFx(); return; }   // online: the host's browser runs the computers
     renderPlay();
     if (!leader) return;   // another tab of this game runs the computers
+    if (g.seats[g.st.turn] === 'expert') { expertTurn(g); return; }
     const my = gen;
     setTimeout(() => {
       if (my !== gen || !S.game || S.game.st.over || isHumanTurn() || !leader) return;
       const a = AI.choose(S.game.st, S.game.seats[S.game.st.turn]);
       submit(a);
     }, 750);
+  }
+
+  // ---- the Expert (js/expert.js) thinks in its own worker, about the table as it is now. If it can't be loaded or breaks,
+  // the game waits and says so: no other level ever plays under its name.
+  let thinking = null;   // {gen, moves} the move being thought about
+  let exFail = null;     // {gen, moves} where it could not go on
+  const expertOk = (seats) => !seats.includes('expert') || EX.can(S.set, seats.length);
+  const expertDown = (g) => !!(g && exFail && !g.online && !g.review && exFail.gen === gen && exFail.moves === g.st.moves);
+  function expertTurn(g) {
+    if (expertDown(g) || (thinking && thinking.moves === g.st.moves)) return;
+    const me = thinking = { gen, moves: g.st.moves }, t0 = Date.now();
+    const here = () => me.gen === gen && S.game === g && g.st.moves === me.moves && !g.st.over && leader;
+    const end = () => { if (thinking === me) thinking = null; };
+    EX.choose(g.st).then((a) => setTimeout(() => { end(); if (here()) submit(a); }, Math.max(0, 750 - (Date.now() - t0))),
+      () => { end(); if (here()) { exFail = me; renderPlay(); } });
   }
 
   function submit(a) {
@@ -490,7 +509,7 @@
   const youCount = (seats) => seats.filter((k) => k === 'you').length;
   // Leaving a challenge game says what it costs first (true = it asked; then() runs on yes).
   function askLeave(then) {
-    const slot = PF() && ['online', 'g'].find((q) => { const o = Profile.openGame(q); return o && o.c; });
+    const slot = PF() && !expertDown(S.game) && ['online', 'g'].find((q) => { const o = Profile.openGame(q); return o && o.c; });
     if (slot) Profile.confirmQuit(slot).then((y) => { if (y) then(); });
     return !!slot;
   }
@@ -510,7 +529,7 @@
       if (g.tut || !you) { P.settle(false); return; }
       if (st.over || g.recorded) return;
       const opp = g.seats.filter((k) => k !== 'you');
-      P.begin({ key: g.gid || 'old', mode: you > 1 ? 'friends' : 'computer', level: you > 1 ? null : opp.slice().sort((a, b) => ['easy', 'medium', 'hard'].indexOf(b) - ['easy', 'medium', 'hard'].indexOf(a))[0] || null, players: n,
+      P.begin({ key: g.gid || 'old', mode: you > 1 ? 'friends' : 'computer', level: you > 1 ? null : opp.slice().sort((a, b) => CarcProfile.RANK[b] - CarcProfile.RANK[a])[0] || null, players: n,
         seat: you > 1 ? null : CarcProfile.seatOf(st, g.seats.indexOf('you')), variant: CarcProfile.variant(st.opts), opp, daily: !!g.daily, seed: st.opts.seed, challenge: g.fresh && you === 1 ? undefined : false });
     } catch (e) { /* the stats never stop the game */ }
   }
@@ -1070,6 +1089,11 @@
     let lastEv = st.last && st.last.ev.length ? st.last.ev.map(describe).join(' · ') : '';
     if (st.last && st.last.goods) lastEv = [lastEv, `${seatName(st.last.p)} took ${goodsText(st.last.goods)}`].filter(Boolean).join(' · ');
     const extra = [noticeText(g), asideText(g), st.bonus && st.last && st.last.bonus ? `Builder: ${seatName(st.turn) === 'You' ? 'you lay' : seatName(st.turn) + ' lays'} a second tile.` : ''].filter(Boolean).join(' ');
+    if (!human && expertDown(g)) {
+      status.textContent = 'Expert could not load';
+      sub.innerHTML = '<button class="btn small" id="ex-other">Other level</button> <button class="btn small primary" id="ex-again">Try again</button>';
+      return;
+    }
     if (!human) {
       status.textContent = g.online && g.seats[st.turn] === 'you' ? 'Sending…' : `${seatName(st.turn)} is placing…`;
       sub.textContent = [extra, lastEv].filter(Boolean).join(' · ');
@@ -1417,17 +1441,21 @@
   }
 
   // ================================================================ SETTINGS
-  function seg(name, opts, cur) {
-    return `<span class="seg" data-seg="${name}">${opts.map(([v, l]) => `<button data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</span>`;
+  // off(v): this choice is not available now
+  function seg(name, opts, cur, off) {
+    return `<span class="seg" data-seg="${name}">${opts.map(([v, l]) => `<button data-v="${v}" aria-pressed="${String(cur) === String(v)}"${off && off(v) ? ' disabled' : ''}>${l}</button>`).join('')}</span>`;
   }
-  function sw(name, on) { return `<button class="switch" role="switch" data-sw="${name}" aria-checked="${!!on}" aria-label="${name}"></button>`; }
+  function sw(name, on, off) { return `<button class="switch" role="switch" data-sw="${name}" aria-checked="${!!on}" aria-label="${name}"${off ? ' disabled' : ''}></button>`; }
+  const EXPERT_NOTE = '<p class="set-note">Expert plays the base rules only.</p>';
   function renderSettings() {
     const s = S.set, tb = S.table;
-    const seats = s.seats.map((k, i) => `<div class="seat">${meepleIcon(i, 22)}${seg('seat' + i, [['you', 'You'], ['easy', 'Easy'], ['medium', 'Med'], ['hard', 'Hard']], k)}</div>`).join('');
+    // the Expert and the rules it can't play: whichever is chosen first switches the other off
+    const ex = s.seats.includes('expert'), noEx = !EX.can(s, s.seats.length), fixed = () => ex && !noEx;
+    const seats = s.seats.map((k, i) => `<div class="seat">${meepleIcon(i, 22)}${seg('seat' + i, [['you', 'You'], ['easy', 'Easy'], ['medium', 'Med'], ['hard', 'Hard'], ['expert', 'Expert']], k, (v) => v === 'expert' && noEx)}</div>`).join('');
     $('settings').innerHTML = `
       <section class="card set-sec"><h3>Play</h3>
-        <div class="set-row"><span class="l">Players</span>${seg('nseats', [[2, '2'], [3, '3'], [4, '4'], [5, '5']].concat(s.ic ? [[6, '6']] : []), s.seats.length)}</div>
-        ${seats}
+        <div class="set-row"><span class="l">Players</span>${seg('nseats', [[2, '2'], [3, '3'], [4, '4'], [5, '5']].concat(s.ic ? [[6, '6']] : []), s.seats.length, (v) => fixed() && !EX.SIZES.includes(v))}</div>
+        ${seats}${noEx ? EXPERT_NOTE : ''}
         <div class="set-row"><span class="l">Hints <button class="q" data-help="hints">?</button></span>${sw('hints', s.hints)}</div>
         <div class="set-row"><span class="l">Study mode <button class="q" data-help="study">?</button></span>${sw('study', s.study)}</div>
         ${PF() && youCount(s.seats) === 1 ? Profile.challengeHTML() : ''}
@@ -1435,15 +1463,15 @@
         <div class="set-btns">${PF() ? `<button class="btn small pf-open" id="btn-stats">${Profile.avatarSVG(Profile.avatar, 20)}My stats</button><button class="btn small" id="btn-daily">${dailyDone() ? 'Daily ✓' : 'Daily game'}</button>` : ''}${self.COACH && self.CarcTutorial ? '<button class="btn small" id="btn-rules">Rules</button><button class="btn small" id="btn-tut">Guided game</button>' : ''}</div>
       </section>
       ${renderOnline()}
-      <section class="card set-sec"><h3>Rules</h3>
-        <div class="set-row"><span class="l">River <button class="q" data-help="river">?</button></span>${sw('river', s.river)}</div>
-        <div class="set-row"><span class="l">Inns &amp; Cathedrals <button class="q" data-help="ic">?</button></span>${sw('ic', s.ic)}</div>
-        <div class="set-row"><span class="l">Traders &amp; Builders <button class="q" data-help="tb">?</button></span>${sw('tb', s.tb)}</div>
-        <div class="set-row"><span class="l">Farmers</span>${sw('farmers', s.farmers)}</div>
-        <div class="set-row"><span class="l">Farm scoring <button class="q" data-help="farm">?</button></span>${seg('farm', [['3rd', 'Current'], ['1st', '1st edition']], s.farm)}</div>
-        <div class="set-row"><span class="l">2-tile city <button class="q" data-help="small">?</button></span>${seg('smallCity', [[4, '4 points'], [2, '2 points']], s.smallCity)}</div>
+      <section class="card set-sec"><h3>Rules</h3>${fixed() ? EXPERT_NOTE : ''}
+        <div class="set-row"><span class="l">River <button class="q" data-help="river">?</button></span>${sw('river', s.river, fixed())}</div>
+        <div class="set-row"><span class="l">Inns &amp; Cathedrals <button class="q" data-help="ic">?</button></span>${sw('ic', s.ic, fixed())}</div>
+        <div class="set-row"><span class="l">Traders &amp; Builders <button class="q" data-help="tb">?</button></span>${sw('tb', s.tb, fixed())}</div>
+        <div class="set-row"><span class="l">Farmers</span>${sw('farmers', s.farmers, fixed())}</div>
+        <div class="set-row"><span class="l">Farm scoring <button class="q" data-help="farm">?</button></span>${seg('farm', [['3rd', 'Current'], ['1st', '1st edition']], s.farm, fixed)}</div>
+        <div class="set-row"><span class="l">2-tile city <button class="q" data-help="small">?</button></span>${seg('smallCity', [[4, '4 points'], [2, '2 points']], s.smallCity, fixed)}</div>
         <h4 class="set-sub">House rules</h4>
-        <div class="set-row"><span class="l">Hand of tiles <button class="q" data-help="hand">?</button></span>${seg('hand', [[1, 'Off'], [2, '2'], [3, '3']], s.river ? 1 : s.hand || 1)}</div>
+        <div class="set-row"><span class="l">Hand of tiles <button class="q" data-help="hand">?</button></span>${seg('hand', [[1, 'Off'], [2, '2'], [3, '3']], s.river ? 1 : s.hand || 1, fixed)}</div>
         <p class="set-note">Farmers off is the usual beginners' house rule. A hand of tiles turns the River off.</p>
       </section>
       <section class="card set-sec"><h3>Sound &amp; effects</h3><div id="fx-box"></div></section>
@@ -1474,7 +1502,7 @@
     return `<section class="card set-sec"><h3>Online <button class="q" data-help="online">?</button></h3>
       <div class="set-row"><span class="l">Your name</span><input class="net-in" id="net-name" maxlength="16" value="${esc(S.set.oname || '')}" placeholder="Name" aria-label="Your name"></div>
       ${PF() && youCount(S.set.seats) !== 1 ? Profile.challengeHTML() : ''}
-      <div class="set-row"><span class="muted">Uses the seats above</span><button class="btn small primary" id="net-create" ${busy}>Create room</button></div>
+      <div class="set-row"><span class="muted">${S.set.seats.includes('expert') ? 'Expert doesn\'t play online' : 'Uses the seats above'}</span><button class="btn small primary" id="net-create" ${S.set.seats.includes('expert') ? 'disabled' : busy}>Create room</button></div>
       <div class="set-row"><input class="net-in code" id="net-code" maxlength="5" placeholder="CODE" aria-label="Room code" autocapitalize="characters" autocomplete="off"><button class="btn small" id="net-join" ${busy}>Join</button></div>
       ${err}</section>`;
   }
@@ -1620,6 +1648,8 @@
       go(); return;
     }
     if (b.id === 'btn-new2' || b.id === 'btn-new3') { newGame(); return; }
+    if (b.id === 'ex-again') { exFail = null; tick(); return; }
+    if (b.id === 'ex-other') { setTab('settings'); return; }
     if (b.id === 'btn-results') { showFinal(); return; }
     // ---- tiles
     if (d.t !== undefined) {

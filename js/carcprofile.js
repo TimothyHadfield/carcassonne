@@ -8,14 +8,15 @@
     { id: 'easy', name: 'Easy', rating: 1000 },
     { id: 'medium', name: 'Medium', rating: 1400 },
     { id: 'hard', name: 'Hard', rating: 1625 },
+    { id: 'expert', name: 'Expert', rating: 2025 },
   ];
-  const RANK = { easy: 0, medium: 1, hard: 2 };
+  const RANK = { easy: 0, medium: 1, hard: 2, expert: 3 };
   const won = (c) => !!(c.last && c.last.won);
   const ex = (c) => (c.last && c.last.extra) || {};
   const achievements = () => [
     { id: 'first', title: 'First win', desc: 'Win a game', test: (c) => c.stats.wins >= 1 },
     { id: 'medium', title: 'Builder', desc: 'Beat Medium', test: (c) => won(c) && RANK[c.last.level] >= 1 },
-    { id: 'hard', title: 'Master builder', desc: 'Beat Hard', test: (c) => won(c) && c.last.level === 'hard' },
+    { id: 'hard', title: 'Master builder', desc: 'Beat Hard', test: (c) => won(c) && RANK[c.last.level] >= 2 },
     { id: 'crowd', title: 'Full table', desc: 'Win against 4 computers', test: (c) => won(c) && ex(c).players >= 5 },
     { id: 'city', title: 'Cathedral town', desc: 'Finish a city worth 20 or more', test: (c) => ex(c).city >= 20 },
     { id: 'road', title: 'Long road', desc: 'Finish a road worth 8 or more', test: (c) => ex(c).road >= 8 },
@@ -72,6 +73,6 @@
         big: log.filter((e) => !e.end && e.kind === 'city').reduce((a, e) => Math.max(a, e.pts), 0), gave: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null } };
   }
 
-  const api = { LEVELS, achievements, result, extra, LOG, variant, seatOf, details };
+  const api = { LEVELS, RANK, achievements, result, extra, LOG, variant, seatOf, details };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CarcProfile = api;
 })(typeof window !== 'undefined' ? window : globalThis);
