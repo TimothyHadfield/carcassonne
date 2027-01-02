@@ -10,5 +10,5 @@ Until now our computers only met each other, and all of them were raised on Hard
 
 | Run | Result |
 |---|---|
-| tries (`outsider/try...`, 4 seeds, not counted) | |
-| counted | not started |
+| tries (`outsider/try...`, 4 seeds, not counted) | 53332667391 works: 8 games, scores equal after every move (we won 7). Three tries before it only failed to build |
+| counted | started 2027-01-02, branch outsider/match |
