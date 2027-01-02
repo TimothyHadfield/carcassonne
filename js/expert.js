@@ -79,7 +79,7 @@
     async function once(st, seed) {
       const tb = table(st);
       await load();
-      const a = await ask({ table: tb, seed: seed == null ? (Math.random() * 2 ** 32) >>> 0 : seed, ms: THINK_MS });
+      const a = await ask({ table: tb, seed: seed == null ? (Math.random() * 2 ** 32) >>> 0 : seed, ms: THINK_MS, sent: Date.now() });
       try { return action(st, a.move); } catch (e) { end(e); throw e; }
     }
     // A move nobody waits for any more: stop it, or the next one would have to wait its turn.

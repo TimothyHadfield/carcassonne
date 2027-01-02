@@ -75,15 +75,19 @@ const mid = (seed, k, n) => { const st = E.newGame({ players: n || 2, seed }), r
   const st = mid(31, 30), good = R.think(X.table(st), 1, 0), fails = async (p) => { try { await p; return ''; } catch (e) { return e.message; } };
   let p = pretend((m) => (m.load ? {} : { move: good })), x = X.create(p.start); const a = await x.choose(st, 5);
   eq([a.x, a.y, a.r, a.fi], [good.x, good.y, good.r, good.fi], 'its answer becomes the move');
-  const asked = p.log.filter((m) => m.id && !m.load); eq([asked.length, Object.keys(asked[0]).sort()], [1, ['id', 'ms', 'seed', 'table']], 'one question: table, seed, clock');
+  const asked = p.log.filter((m) => m.id && !m.load); eq([asked.length, Object.keys(asked[0]).sort()], [1, ['id', 'ms', 'seed', 'sent', 'table']], 'one question: table, seed, clock');
   ok(asked[0].ms > 0 && asked[0].ms < 2000 && JSON.stringify(asked[0].table) === JSON.stringify(X.table(st)), 'the question is the table as it is now');
   p = pretend((m) => (m.load ? {} : { move: { x: 0, y: 0, r: 0, fi: -1 } })); ok(/not legal/.test(await fails(X.create(p.start).choose(st))) && p.log[p.log.length - 1] === 'stopped', 'an illegal answer is an error and stops the worker');
   let broken = true; p = pretend((m) => (broken ? { error: 'no file' } : m.load ? {} : { move: good })); x = X.create(p.start); ok(/no file/.test(await fails(x.choose(st))) && !x.ready && p.log.filter((m) => m === 'made').length === 2, 'a worker that fails twice is an error'); broken = false; ok((await x.choose(st)).x === good.x && p.log.filter((m) => m === 'made').length === 3, 'and the next try starts a new one');
   let n = 0; p = pretend((m) => (m.load ? {} : n++ ? { move: good } : { error: 'hiccup' })); ok((await X.create(p.start).choose(st)).x === good.x && p.log.filter((m) => m === 'made').length === 2, 'one failure is tried again quietly');
+  // the worker itself: a question that arrives late has less time, but never less than 600 ms
+  { const src = require('fs').readFileSync(path.join(__dirname, '../js/expert-worker.js'), 'utf8'), ms = [], self = { postMessage() {}, CarcExpertSearch: { think: (tb, s, m) => { ms.push(m); return {}; } } }; new Function('self', 'importScripts', src)(self, () => {});
+    for (const late of [0, 300, 60000, -9000]) self.onmessage({ data: { id: 1, table: {}, seed: 1, ms: 1100, sent: Date.now() - late } }); self.onmessage({ data: { id: 1, table: {}, seed: 1, ms: 0 } });
+    ok(ms[0] > 1050 && Math.abs(ms[1] - 800) < 50 && ms[2] === 600 && ms[3] === 1100 && ms[4] === 0, `a late question has less time (${ms})`); }
   p = pretend(() => null); ok(/no answer/.test(await fails(X.create(p.start, 40).choose(st))), 'silence is an error');
   // in another app: the phone stops the worker, and that time doesn't count
   let away = true, over = false; p = pretend((m) => (m.load ? {} : null)); x = X.create(p.start, 60, () => away); const far = fails(x.choose(st)).then((e) => { over = true; return e; });
-  await new Promise((f) => setTimeout(f, 400)); ok(!over && p.log.filter((m) => m === 'made').length === 1, 'out of sight for long: not a failure'); away = false; ok(/no answer/.test(await far), 'back in sight the time runs again');
+  await new Promise((f) => setTimeout(f, 1500)); ok(!over && p.log.filter((m) => m === 'made').length === 1, 'out of sight for long: not a failure'); away = false; ok(/no answer/.test(await far), 'back in sight the time runs again');
   p = pretend((m) => (m.load ? {} : null)); x = X.create(p.start); const q = fails(x.choose(st)); await new Promise((f) => setTimeout(f, 20)); x.stop(); ok(/stopped/.test(await q) && p.log[p.log.length - 1] === 'stopped' && p.log.filter((m) => m === 'made').length === 1, 'a move nobody waits for is stopped');
   finished = true; done('expert');
 })();

@@ -12,7 +12,7 @@ It takes Hard's 16 best moves and plays the game on to its end over and over, ev
 | `js/expert.js` | page side: which games it plays, what it is told, checks its answer with the site's rules, failures |
 
 - **It is told** the board, scores, meeples, the tile in hand and how many of each tile are left. Never the order of the bag.
-- **The clock:** 1.5 s. After its first round of games it sees how fast the device is and plays fewer if it must. A fast device never reaches it. No answer for 15 s counts as a failure, but only time with the page in sight counts (a phone stops the worker while you are in another app).
+- **The clock:** 1.1 s. It sees how long a game takes, shares the time left among the rounds and looks at the clock before every game. A question that reaches the worker late has less time. A fast device never reaches it. No answer for 15 s counts as a failure, but only time with the page in sight counts (a phone stops the worker while you are in another app).
 - **It never turns into Hard.** A first failure is tried again quietly. If it still can't run, the game waits: "Expert could not load", with Try again and Other level. Such a game is no loss.
 - **Only** the base rules with 2-5 players, not in online rooms. The Daily game stays against Hard.
 
@@ -48,4 +48,4 @@ The last row is no bar. It shows what the clock costs: **a device slow enough to
 ## When you change something
 - `js/engine.js` or the Hard part of `js/ai.js`: change `js/expert-search.js` too (`tests/expert.test.js` fails until they agree) and measure again.
 - Any of the three files: bump its `?v=` (in `index.html`, in `WORKER` in `js/expert.js`, in `js/expert-worker.js`) and pwa `data-version`.
-- Tests: `node tests/expert.test.js`, `node tools/expert-faults.js` (28 planted faults), `node tests/expert.ui.mjs`, `node tests/expert-time.mjs`. On GitHub: push to `expert-check/<name>`; the matches: `expert-bars/<name>`.
+- Tests: `node tests/expert.test.js`, `node tools/expert-faults.js` (29 planted faults), `node tests/expert.ui.mjs`, `node tests/expert-time.mjs`. On GitHub: push to `expert-check/<name>`; only the time on three slowed computers: `expert-time/<name>`; the matches: `expert-bars/<name>`.
