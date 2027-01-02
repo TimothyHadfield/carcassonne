@@ -51,6 +51,9 @@ const mid = (seed, k, n) => { const st = E.newGame({ players: n || 2, seed }), r
   // the clock: a slow device plays fewer games, and is not late
   const t0 = performance.now(), a = R.think(X.table(mid(7, 4)), 3, 60), took = performance.now() - t0; ok(a.played < 384 && took < 700, `the clock stops it (${a.played} games, ${took.toFixed(0)} ms for a limit of 60)`);
   eq(R.think(X.table(mid(7, 4)), 3, 1).played, 16, 'out of time: it stops after the first round of games');
+  // a device that gets 30 times slower in the middle of a move (time = boards copied, two a game): at most one game late
+  { const real = performance.now, copy = R.State.prototype.copy; let t = 0; R.State.prototype.copy = function (s) { t += t > 400 ? 30 : 1; return copy.call(this, s); }; performance.now = () => t;
+    try { const m = R.think(X.table(mid(7, 4)), 3, 1000); ok(t > 1000 && t <= 1060, `slowed in the middle of a move: stopped at ${t} of 1000, one game is 60`); E.apply(mid(7, 4), X.action(mid(7, 4), m)); } finally { performance.now = real; R.State.prototype.copy = copy; } }
   // it sees the last move of the game through: of all moves it takes one with the best final result
   let right = 0; for (let s = 0; s < 6; s++) { const q = mid(40 + s, 70); if (q.over || q.bag.length) { right++; continue; } const me = q.turn, end = (m) => { const e = E.apply(q, m); return e.scores[me] - e.scores[1 - me]; }, top = Math.max(...AI.rankMoves(q, me, 'hard').slice(0, 16).map((m) => end({ type: 'place', x: m.x, y: m.y, r: m.r, fi: m.fi }))); if (end(X.action(q, R.think(X.table(q), 1, 0))) >= top) right++; }
   eq(right, 6, 'the last tile goes where it scores most');

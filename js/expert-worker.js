@@ -1,6 +1,6 @@
 /* Runs the Expert's thinking (js/expert-search.js) away from the page. js/expert.js sends {id, load} once, then
  * {id, table, seed, ms}; the answer is {id, move} or {id, error}. Bump the ?v= here with the files. */
-importScripts('tiles.js?v=5', 'expert-search.js?v=1');
+importScripts('tiles.js?v=5', 'expert-search.js?v=2');
 self.onmessage = (e) => {
   const q = e.data;
   try {

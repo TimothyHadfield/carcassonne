@@ -282,20 +282,27 @@ function playOut(S, bag, rand, p) {
 }
 const MOVES = 16, GAMES = 6;
 /** The move for the player to act: {x, y, r, fi}. seed makes it repeatable. ms (0 = none) is a clock for slow devices:
- *  after the first round of games it sees how long one takes, plays fewer if it must, and never goes on past ms. */
+ *  it sees how long a game takes and shares the time that is left among the rounds. It looks at the clock before every
+ *  game: past ms it stops, and a pass through the moves that isn't complete does not count (some moves would have had
+ *  one game more). Only the very first pass is always finished. */
 function think(tb, seed, ms, games) {
   const S = fromTable(tb), rand = rng(seed), now = () => performance.now(), t0 = now(), me = S.turn;
-  let L = best(S, MOVES), n = games || GAMES, first = true, late = false, played = 0;
-  const rounds = Math.ceil(Math.log2(Math.max(2, L.length)));
-  while (L.length > 1 && !late) {
-    for (let g = 0; g < n && !late; g++) {
-      const bag = shuffled(S, rand);
-      for (const q of L) { A.copy(S).play(q.c, q.r, q.f); q.s += playOut(A, bag, rand, me); played++; }
-      if (!ms) continue;
-      if (first) { first = false; n = Math.max(1, Math.min(n, Math.floor(ms * 0.85 / ((now() - t0) * rounds)))); }
-      late = now() - t0 > ms;
+  let L = best(S, MOVES), want = games || GAMES, late = false, played = 0;
+  const one = L.length; let rounds = Math.ceil(Math.log2(Math.max(2, one)));
+  const plan = (had) => { const t = now() - t0, share = (ms * 0.85 - t) / rounds; return Math.max(1, Math.min(want, had + Math.floor(share * played / (t * L.length)))); };
+  for (; L.length > 1 && !late; rounds--, want *= 2) {
+    let n = ms && played ? plan(0) : want;
+    for (let g = 0; g < n; g++) {
+      const bag = shuffled(S, rand), got = [];
+      for (const q of L) {
+        if (ms && played >= one && now() - t0 > ms) { late = true; break; }
+        A.copy(S).play(q.c, q.r, q.f); got.push(playOut(A, bag, rand, me)); played++;
+      }
+      if (late) break;
+      L.forEach((q, i) => { q.s += got[i]; });
+      if (ms && played === one) n = plan(1);
     }
-    L.sort((a, b) => b.s - a.s); L = L.slice(0, Math.ceil(L.length / 2)); n *= 2;
+    L.sort((a, b) => b.s - a.s); L = L.slice(0, Math.ceil(L.length / 2));
   }
   const m = L[0]; return { x: m.c % W - 75, y: Math.floor(m.c / W) - 75, r: m.r, fi: m.f, played };
 }

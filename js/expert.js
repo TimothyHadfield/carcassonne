@@ -11,8 +11,8 @@
   const node = typeof module !== 'undefined' && module.exports;
   const T = node ? require('./tiles.js') : self.CarcTiles;
   const E = node ? require('./engine.js') : self.CarcEngine;
-  const WORKER = 'js/expert-worker.js?v=1';
-  const THINK_MS = 1500;     // the clock for slow devices; a fast one is done long before
+  const WORKER = 'js/expert-worker.js?v=2';
+  const THINK_MS = 1100;     // the clock for slow devices, a fast one is done long before; such a device adds up to half a second on the way (docs/expert-level.md)
   const ANSWER_MS = 15000;   // no answer after this long, with the page in sight = broken
   const SIZES = [2, 3, 4, 5];   // players it was measured with, all passed (docs/expert-level.md)
   const BASE = T.TYPES.findIndex((t) => t.set !== 'base');

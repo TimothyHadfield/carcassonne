@@ -85,7 +85,7 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
 
   // 3. page = node
   const rows = []; for (let i = 0; i < 12; i++) { const n = 2 + (i % X.SIZES.length), q = E.newGame({ players: n, seed: 9300 + i }), r = E.rng(i); for (let k = 0; k < 6 + 5 * i; k++) E.applyMut(q, AI.choose(q, 'hard', r)); const tb = X.table(q); rows.push({ tb, seed: 50 + i, want: R.think(tb, 50 + i, 0) }); }
-  const diff = await p.evaluate(async (rows) => { const w = new Worker('js/expert-worker.js?v=1'); let n = 0; for (let i = 0; i < rows.length; i++) { const a = await new Promise((f) => { w.onmessage = (e) => f(e.data); w.postMessage({ id: i, table: rows[i].tb, seed: rows[i].seed, ms: 0 }); }); if (JSON.stringify(a.move) !== JSON.stringify(rows[i].want)) n++; } w.terminate(); return n; }, rows);
+  const diff = await p.evaluate(async (rows) => { const w = new Worker('js/expert-worker.js?v=2'); let n = 0; for (let i = 0; i < rows.length; i++) { const a = await new Promise((f) => { w.onmessage = (e) => f(e.data); w.postMessage({ id: i, table: rows[i].tb, seed: rows[i].seed, ms: 0 }); }); if (JSON.stringify(a.move) !== JSON.stringify(rows[i].want)) n++; } w.terminate(); return n; }, rows);
   ok(t(`same move as node on ${rows.length} positions, 2-5 players`), diff === 0, { diff });
 
   // in another app for longer than an answer may take (the page's own idea of "hidden")
