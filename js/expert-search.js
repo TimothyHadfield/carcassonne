@@ -1,4 +1,5 @@
-/* The "Expert" level: what runs in its worker (js/expert-worker.js) and in the tests. Base game, 2-5 players.
+/* The "Expert" level: what runs in its worker (js/expert-worker.js) and in the tests. Base game, 2-5 players;
+ * with 2 players js/expert-net.js decides and only uses the rules in here.
  *
  * It takes Hard's sixteen best moves and plays the game on to its end, over and over, with every player on Hard and the
  * tiles that are left in a new random order each time. The weaker half of the moves drops out, the rest get twice as many
@@ -306,6 +307,6 @@ function think(tb, seed, ms, games) {
   }
   const m = L[0]; return { x: m.c % W - 75, y: Math.floor(m.c / W) - 75, r: m.r, fi: m.f, played };
 }
-const api = { think, fromTable, State, Moves, rank, hardIndex, CENTER, W, NT };
+const api = { think, fromTable, State, Moves, rank, hardIndex, CENTER, W, NT, Q, GM, GC, TS, CITY, ROAD, FIELD, CLOISTER, MAXG, ROT, FIT, D, N8, pDone, featEV, monkEV };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else self.CarcExpertSearch = api;
 })();

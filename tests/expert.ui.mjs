@@ -5,7 +5,9 @@
    3. the same move in the page's worker as in node
    4. undo, leaving the tab, new game and reload while it thinks
    5. when it can't run the page says so, nobody plays for it, "Try again" and "Other level" work, and it costs no loss
-   6. a whole game counts against "Expert"; the Daily game stays against Hard; it plays without internet */
+   6. a whole game counts against "Expert"; the Daily game stays against Hard; it plays without internet
+   7. the 2-player network's file: fetched by nobody who doesn't play the Expert, kept for offline once it was; missing or
+      damaged, the page says so */
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -14,13 +16,14 @@ import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 const pw = createRequire(join(homedir(), '.claude/tools/package.json'))('playwright'), require = createRequire(import.meta.url);
 const ROOT = process.env.ROOT || join(dirname(fileURLToPath(import.meta.url)), '..'), shots = process.argv[2];
-const E = require('../js/engine.js'), AI = require('../js/ai.js'), R = require('../js/expert-search.js'), X = require('../js/expert.js');
+const E = require('../js/engine.js'), AI = require('../js/ai.js'), R = require('../js/expert-search.js'), X = require('../js/expert.js'), N = require('../js/expert-net.js'), BIN = await readFile(join(ROOT, 'js/expert-net.bin')), net = N.open(BIN.buffer.slice(BIN.byteOffset, BIN.byteOffset + BIN.length));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
-let down = false, noWorker = false;
+let down = false, noWorker = false, badNet = '', netAsked = 0;
 const server = createServer(async (q, r) => {
   if (down) return q.socket.destroy();
   let p = decodeURIComponent(q.url.split('?')[0]).replace(/^\/game/, ''); if (p.endsWith('/')) p += 'index.html';
   if (noWorker && p.includes('expert-worker')) { r.writeHead(500); return r.end(); }
+  if (p.includes('expert-net.bin')) { netAsked++; if (badNet === 'gone') { r.writeHead(404); return r.end(); } if (badNet === 'damaged') { r.writeHead(200); const d = Buffer.from(BIN); d[5000] ^= 1; return r.end(d); } }
   try { const d = await readFile(join(ROOT, p)); r.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); r.end(d); } catch (e) { r.writeHead(404); r.end(); }
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -41,7 +44,7 @@ const spy = () => {
 };
 for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['laptop', 'chromium', 1280, 800]]) {
   if (process.env.ONLY && process.env.ONLY !== name) continue;
-  down = noWorker = false;
+  down = noWorker = false; badNet = ''; netAsked = 0;
   const b = await pw[engine].launch(), errs = []; let c, p;
   const open = async () => {   // a new visitor
     c = await b.newContext({ viewport: { width, height }, hasTouch: name === 'phone' }); p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.setDefaultTimeout(30000);
@@ -84,8 +87,8 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   console.log('     longest pause of the page while it played', Math.round(await p.evaluate(() => window.__gap)), 'ms');
 
   // 3. page = node
-  const rows = []; for (let i = 0; i < 12; i++) { const n = 2 + (i % X.SIZES.length), q = E.newGame({ players: n, seed: 9300 + i }), r = E.rng(i); for (let k = 0; k < 6 + 5 * i; k++) E.applyMut(q, AI.choose(q, 'hard', r)); const tb = X.table(q); rows.push({ tb, seed: 50 + i, want: R.think(tb, 50 + i, 0) }); }
-  const diff = await p.evaluate(async (rows) => { const w = new Worker('js/expert-worker.js?v=2'); let n = 0; for (let i = 0; i < rows.length; i++) { const a = await new Promise((f) => { w.onmessage = (e) => f(e.data); w.postMessage({ id: i, table: rows[i].tb, seed: rows[i].seed, ms: 0 }); }); if (JSON.stringify(a.move) !== JSON.stringify(rows[i].want)) n++; } w.terminate(); return n; }, rows);
+  const rows = []; for (let i = 0; i < 12; i++) { const n = 2 + (i % X.SIZES.length), q = E.newGame({ players: n, seed: 9300 + i }), r = E.rng(i); for (let k = 0; k < 6 + 5 * i; k++) E.applyMut(q, AI.choose(q, 'hard', r)); const tb = X.table(q); rows.push({ tb, seed: 50 + i, want: n === 2 ? N.think(net, tb, 0) : R.think(tb, 50 + i, 0) }); }
+  const diff = await p.evaluate(async (rows) => { const w = new Worker('js/expert-worker.js?v=3'), file = await (await fetch('js/expert-net.bin')).arrayBuffer(); let n = 0; await new Promise((f, bad) => { w.onmessage = (e) => (e.data.error ? bad(new Error(e.data.error)) : f()); w.postMessage({ id: -1, load: true, net: file, table: rows.find((q) => q.tb.n === 2).tb }); }); for (let i = 0; i < rows.length; i++) { const a = await new Promise((f) => { w.onmessage = (e) => f(e.data); w.postMessage({ id: i, table: rows[i].tb, seed: rows[i].seed, ms: 0 }); }); if (JSON.stringify(a.move) !== JSON.stringify(rows[i].want)) n++; } w.terminate(); return n; }, rows);
   ok(t(`same move as node on ${rows.length} positions, 2-5 players`), diff === 0, { diff });
 
   // in another app for longer than an answer may take (the page's own idea of "hidden")
@@ -106,11 +109,16 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   await p.evaluate(() => { window.__slow = 0; }); a = await hold(); await p.reload(); await until(() => window.CarcApp && CarcApp.state.game); await shut(); await until((m) => CarcApp.state.game.st.moves > m, a.moves); ok(t('reload while it thinks: it thinks again and plays'), true);
 
   // 5. it can't run (the kept offline copy is taken away too)
-  const forget = () => p.evaluate(async () => { for (const k of await caches.keys()) { const x = await caches.open(k); for (const r of await x.keys()) if (/expert-worker/.test(r.url)) await x.delete(r); } });
+  const forget = () => p.evaluate(async () => { for (const k of await caches.keys()) { const x = await caches.open(k); for (const r of await x.keys()) if (/expert-worker|expert-net.bin/.test(r.url)) await x.delete(r); } });
   const breakIt = async () => { await p.waitForTimeout(600); noWorker = true; await forget(); await p.reload(); await until(() => window.CarcApp && CarcApp.state.game); await shut(); await p.waitForTimeout(600); await forget(); };
   await myTurn(); await breakIt(); await myTurn(); await mine(); await p.waitForSelector('#ex-again'); a = await st(); await p.waitForTimeout(1500); z = await st(); await shot('failed');
   ok(t('it can\'t run: the page says so and nobody plays for it'), z.status === 'Expert could not load' && z.moves === a.moves && z.turn === 1, z);
   noWorker = false; await p.click('#ex-again'); await until((m) => CarcApp.state.game.st.moves > m, z.moves); ok(t('"Try again" goes on with the same game'), true);
+  for (const how of ['gone', 'damaged']) {
+    await myTurn(); badNet = how; await p.reload(); await until(() => window.CarcApp && CarcApp.state.game); await shut(); await forget(); await myTurn(); await mine(); await p.waitForSelector('#ex-again'); a = await st(); await p.waitForTimeout(1500); z = await st();
+    ok(t(`the network's file is ${how}: the page says so, nobody plays, and it is never asked for a move`), z.status === 'Expert could not load' && z.moves === a.moves && z.turn === 1 && z.asked === 0, z);
+    badNet = ''; await p.click('#ex-again'); await until((m) => CarcApp.state.game.st.moves > m, z.moves);
+  }
   await p.evaluate(() => { Profile.setChallenge(true); CarcApp.newGame(); }); await myTurn(); await mine(); await myTurn();
   const before = await p.evaluate(() => ({ chal: Profile.isChallenge('g'), losses: Profile.stats().losses }));
   await breakIt(); await myTurn(); await mine(); await p.waitForSelector('#ex-other'); await p.click('#ex-other');
@@ -122,9 +130,13 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   // 6. the Daily, a whole game, no internet
   await p.evaluate(() => CarcApp.newGame('daily')); ok(t('the Daily game is against Hard'), (await st()).seats.join() === 'you,hard');
   await p.evaluate(() => { CarcApp.state.set.seats = ['you', 'expert', 'expert']; CarcApp.newGame(); }); await myTurn(); await p.waitForTimeout(700); await shot('three'); ok(t('two Experts at the table have different names'), new Set(await p.$$eval('#players .pchip', (x) => x.map((q) => q.textContent.replace(/\d+/g, '')))).size >= 2);
-  // a new visitor who has never met the Expert, then no internet
-  await c.close(); await open(); await p.waitForTimeout(1500); down = true; await p.reload(); await until(() => window.CarcApp && CarcApp.state.game); await shut();
-  await p.evaluate(() => { CarcApp.state.set.seats = ['you', 'expert']; CarcApp.newGame(); });
+  // new visitors: one who has never met the Expert, then no internet; one who met it once
+  const back = async () => { await p.reload(); await until(() => window.CarcApp && CarcApp.state.game); await shut(); }, seat = (s) => p.evaluate((s) => { CarcApp.state.set.seats = s; CarcApp.newGame(); }, s);
+  await c.close(); netAsked = 0; await open(); await p.waitForTimeout(2500); ok(t('the network\'s file is not fetched for somebody who never plays the Expert'), netAsked === 0, { netAsked });
+  down = true; await back(); await seat(['you', 'expert', 'expert']); await myTurn(); await mine(); await until(() => CarcApp.state.game.st.moves >= 3); ok(t('no internet, never met: with 3 players it plays'), true);
+  await seat(['you', 'expert']); await p.waitForTimeout(300); if (await p.evaluate(() => CarcApp.isHumanTurn())) await mine(); await p.waitForSelector('#ex-again'); ok(t('no internet, never met: with 2 players the page says it could not load'), (await st()).status === 'Expert could not load');
+  down = false; await c.close(); await open(); await seat(['you', 'expert']); await myTurn(); await mine(); await myTurn(); await p.waitForTimeout(1500); const once = netAsked; down = true; await back(); await seat(['you', 'expert']);
+  console.log('     network file asked for', once, 'times');
   for (let i = 0; i < 90; i++) { await myTurn(); if ((await st()).over) break; await mine(); }
   z = await st(); ok(t('a whole game without internet'), z.over && z.moves >= 69 && z.made <= 2, { moves: z.moves, asked: z.asked });
   await p.waitForSelector('#sheet:visible'); await p.waitForTimeout(1200); await shot('result');

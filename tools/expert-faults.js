@@ -2,7 +2,7 @@
    Run: node tools/expert-faults.js      (broken copies go to a temp folder; nothing in the repo is changed) */
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 const js = path.join(__dirname, '../js'), test = path.join(__dirname, '../tests/expert.test.js');
-const S = 'expert-search.js', P = 'expert.js';
+const S = 'expert-search.js', P = 'expert.js', N = 'expert-net.js', K = 'expert-worker.js', ENV = { [S]: 'SEARCH', [P]: 'PAGE', [N]: 'NET', [K]: 'WORKER' };
 const FAULTS = [
   [S, 'a finished city pays 1 a tile', '2 * (G[q + 5] + G[q + 3]) : G[q + 5]); this.home(q);', '(G[q + 5] + G[q + 3]) : G[q + 5]); this.home(q);'],
   [S, 'meeples don\'t come home from a monastery', 'this.award(q, 9); this.home(q);', 'this.award(q, 9);'],
@@ -32,6 +32,23 @@ const FAULTS = [
   [P, 'the page is never asked if it is hidden', 'hidden = hidden || outOfSight;', 'hidden = () => false;'],
   [P, 'no second try', 'throw e; return once(st, seed);', 'throw e; throw e;'],
   [P, 'a stopped move is tried again', 'if (/stopped/.test(e.message)) throw e; ', ''],
+  [N, 'the network picks the rival\'s best', 'if (many && sum / many < lo)', 'if (many && -sum / many < lo)'],
+  [N, 'the network judges from the wrong side', 'net.value(C, B.turn)', 'net.value(C, 1 - B.turn)'],
+  [N, 'every tile counts the same', 'sum += k * hi; many += k;', 'sum += hi; many++;'],
+  [N, 'fewer answers of the rival', 'ANSWERS = 16;', 'ANSWERS = 4;'],
+  [N, 'fewer moves looked at', 'TRY = 12,', 'TRY = 8,'],
+  [N, 'the tiles that fit are remembered from before', 'this.memo.clear(); fits.fill(-1); }', 'this.memo.clear(); }'],
+  [N, 'meeples in hand are not seen', 'x[5 + cap(g[3], 7)] = 1; ', ''],
+  [N, 'the network\'s clock is not looked at', 'if (ms && now() - t0 > ms) break look;', ''],
+  [N, 'an unfinished look counts', 'if (ms && now() - t0 > ms) break look;', 'if (ms && now() - t0 > ms) { if (many && sum / many < lo) pick = m; break look; }'],
+  [N, 'a damaged file is used', ' || fingerprint(new Uint8Array(buffer)) !== CHECK', ''],
+  [N, 'the end is not counted out', 'if (S.leftN === 0 && S.cur < 0) {', 'if (false) {'],
+  [K, 'the look-ahead steps in when the network is missing', 'move: two ? ', 'move: two && net ? '],
+  [K, 'the network plays with more players', 'q.table.n === 2;', 'q.table.n <= 5;'],
+  [K, 'lateness is not taken off', 'q.ms && q.ms - wait', 'q.ms'],
+  [P, 'the network is fetched for everybody', 'players === 2;', 'players > 1;'],
+  [P, 'the network is fetched after every Undo', "if (!/stopped/.test(err.message)) file = null;", 'file = null;'],
+  [P, 'a damaged file is kept', "if (!/stopped/.test(err.message)) file = null;", ''],
   [P, 'stop does nothing', 'if (waiting.size) end(', 'if (false) end('],
 ];
 const only = process.argv[2], tmp = fs.mkdtempSync(path.join(js, '../tests/.faults-'));
@@ -41,7 +58,7 @@ for (const [file, what, from, to] of FAULTS) {
   if (only && !what.includes(only)) continue;
   const src = fs.readFileSync(path.join(js, file), 'utf8'); if (src.split(from).length !== 2) { console.log('FAIL not found exactly once: ' + what); missed++; continue; }
   const f = path.join(tmp, 'broken.js'); fs.writeFileSync(f, src.replace(from, () => to).replace(/require\('\.\//g, "require('../../js/"));
-  const r = cp.spawnSync(process.execPath, [test], { env: { ...process.env, [file === S ? 'SEARCH' : 'PAGE']: f }, encoding: 'utf8', timeout: 90000 });
+  const r = cp.spawnSync(process.execPath, [test], { env: { ...process.env, [ENV[file]]: f }, encoding: 'utf8', timeout: 90000 });
   const seen = r.status !== 0; if (!seen) missed++; console.log((seen ? 'ok   noticed: ' : 'FAIL missed: ') + what);
 }
 console.log(missed ? `FAILED ${missed}` : `PASS: ${FAULTS.length} faults, all noticed`); process.exitCode = missed ? 1 : 0;

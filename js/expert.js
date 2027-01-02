@@ -1,4 +1,5 @@
-/* The "Expert" level, page side. The thinking is js/expert-search.js and always runs in js/expert-worker.js, never here.
+/* The "Expert" level, page side. The thinking always runs in js/expert-worker.js, never here: with 2 players
+ * a trained network (js/expert-net.js), with 3-5 the look-ahead (js/expert-search.js).
  *   CarcExpert.can(opts, players)  does it play these rules?
  *   CarcExpert.choose(st)          -> Promise of an action for the player to move
  *   CarcExpert.stop()              forget the move being thought about
@@ -11,7 +12,10 @@
   const node = typeof module !== 'undefined' && module.exports;
   const T = node ? require('./tiles.js') : self.CarcTiles;
   const E = node ? require('./engine.js') : self.CarcEngine;
-  const WORKER = 'js/expert-worker.js?v=2';
+  const WORKER = 'js/expert-worker.js?v=3';
+  // The network's weights, 0.13 MB: fetched on the Expert's first turn with 2 players and kept for offline from then on.
+  // In two pieces on purpose: sw.js saves every file name it can read in a script for everybody.
+  const NET = 'js/expert-net.' + 'bin?v=1';
   const THINK_MS = 1100;     // the clock for slow devices, a fast one is done long before; such a device adds up to half a second on the way (docs/expert-level.md)
   const ANSWER_MS = 15000;   // no answer after this long, with the page in sight = broken
   const SIZES = [2, 3, 4, 5];   // players it was measured with, all passed (docs/expert-level.md)
@@ -35,18 +39,23 @@
   }
 
   const outOfSight = () => typeof document !== 'undefined' && document.hidden;
-  /** start() makes the worker, hidden() says if the page is out of sight (the tests hand in pretend ones). */
-  function create(start, answerMs, hidden) {
-    hidden = hidden || outOfSight;
-    let w = null, loading = null, ready = false, seq = 0;
+  const getNet = () => fetch(NET).then((r) => { if (!r.ok) throw new Error('expert: network file ' + r.status); return r.arrayBuffer(); });
+  /** start() makes the worker, hidden() says if the page is out of sight, get() fetches the network (the tests hand in
+   *  pretend ones). */
+  function create(start, answerMs, hidden, get) {
+    hidden = hidden || outOfSight; get = get || getNet;
+    let w = null, loading = {}, ready = false, seq = 0, file = null;
     const waiting = new Map();
     function end(err) {   // everything waiting fails; the next move starts a new worker
       const all = [...waiting.values()];
       if (w) w.terminate();
-      w = null; loading = null; ready = false; waiting.clear();
+      w = null; loading = {}; ready = false; waiting.clear();
+      if (!/stopped/.test(err.message)) file = null;   // it may be the file: fetch it again
       for (const q of all) { clearInterval(q.timer); q.rej(err); }
     }
-    function ask(msg) {
+    const answer = (id, v) => { const q = waiting.get(id); if (q) { waiting.delete(id); clearInterval(q.timer); q.res(v); } };
+    const ask = (msg) => wait((id) => w.postMessage(Object.assign({ id }, msg)));
+    function wait(begin) {
       return new Promise((res, rej) => {
         const id = ++seq;
         // Small steps, not one long timer: a phone stops the worker while you are in another app, and a page that was
@@ -54,23 +63,26 @@
         let left = 20;
         const timer = setInterval(() => { if (!hidden() && --left <= 0) end(new Error('expert: no answer')); }, (answerMs || ANSWER_MS) / 20);
         waiting.set(id, { res, rej, timer });
-        w.postMessage(Object.assign({ id }, msg));
+        begin(id);
       });
     }
-    function load() {
-      if (loading) return loading;
-      try {
+    function load(players) {
+      const two = players === 2;
+      if (loading[two]) return loading[two];
+      if (!w) try {
         const mine = w = start();
         w.onmessage = (e) => {
-          const d = e.data || {}, q = waiting.get(d.id);
+          const d = e.data || {};
           if (w !== mine) return;
           if (d.error) { end(new Error(d.error)); return; }
-          if (q) { waiting.delete(d.id); clearInterval(q.timer); q.res(d); }
+          answer(d.id, d);
         };
         w.onerror = (e) => { if (e && e.preventDefault) e.preventDefault(); if (w === mine) end(new Error('expert: ' + ((e && e.message) || 'worker'))); };
       } catch (e) { w = null; return Promise.reject(e); }
-      loading = ask({ load: true, table: table(E.newGame({ players: 2, seed: 1 })) }).then(() => { ready = true; });
-      return loading;
+      const first = (net) => ask({ load: true, table: table(E.newGame({ players: two ? 2 : 3, seed: 1 })), net });
+      const bytes = () => wait((id) => get().then((f) => answer(id, f), (e) => { if (waiting.has(id)) end(e); }));
+      const all = !two ? first() : file ? first(file) : bytes().then((f) => first(f).then(() => { file = f; }));
+      return (loading[two] = all.then(() => { ready = true; }));
     }
     // One failure is tried again quietly, with a new worker; the second is an error.
     async function choose(st, seed) {
@@ -78,7 +90,7 @@
     }
     async function once(st, seed) {
       const tb = table(st);
-      await load();
+      await load(st.n);
       const a = await ask({ table: tb, seed: seed == null ? (Math.random() * 2 ** 32) >>> 0 : seed, ms: THINK_MS, sent: Date.now() });
       try { return action(st, a.move); } catch (e) { end(e); throw e; }
     }
@@ -88,6 +100,14 @@
   }
 
   const page = node ? null : create(() => new Worker(WORKER));
-  const api = { can, rulesOk, SIZES, THINK_MS, table, action, create, load: () => page.load(), choose: (st, seed) => page.choose(st, seed), stop: () => page.stop(), ready: () => page.ready };
+  // Keep the network for offline. The first visit has no service worker yet and a new build starts an empty store, so ask
+  // for it by name, now and when a new one takes over.
+  let kept = false;
+  function keep() {
+    const s = self.navigator && navigator.serviceWorker; if (!s) return;
+    const ask = () => s.ready.then((r) => { if (r.active) r.active.postMessage({ type: 'pwa:cache', urls: [new URL(NET, document.baseURI).href] }); }).catch(() => {});
+    if (!kept) { kept = true; s.addEventListener('controllerchange', ask); } ask();
+  }
+  const api = { can, rulesOk, SIZES, THINK_MS, table, action, create, load: (n) => page.load(n), choose: (st, seed) => page.choose(st, seed).then((a) => { if (st.n === 2 && !kept) keep(); return a; }), stop: () => page.stop(), ready: () => page.ready };
   if (node) module.exports = api; else self.CarcExpert = api;
 })();

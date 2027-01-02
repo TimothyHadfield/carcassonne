@@ -1,9 +1,10 @@
 // Expert against the site's own Hard, with the site's engine, exactly as the page plays it but without the clock.
-//   node tools/expert-arena.js <players> <games> [part] [parts] [games a move, normally 6]   -> one line a game on stdout
+//   node tools/expert-arena.js <players> <games> [part] [parts] [games a move of the look-ahead, normally 6]   -> one line a game on stdout
 //   node tools/expert-arena.js read <files...>                                               -> the table
 // One Expert, the rest Hard. 2 players: every bag twice with the seats swapped. More: the Expert's seat goes round.
 'use strict';
-const fs = require('fs'), E = require('../js/engine.js'), AI = require('../js/ai.js'), X = require('../js/expert.js'), R = require('../js/expert-search.js');
+const fs = require('fs'), E = require('../js/engine.js'), AI = require('../js/ai.js'), X = require('../js/expert.js'), R = require('../js/expert-search.js'), N = require('../js/expert-net.js');
+const BIN = fs.readFileSync(require('path').join(__dirname, '../js/expert-net.bin')), net = N.open(BIN.buffer.slice(BIN.byteOffset, BIN.byteOffset + BIN.length));   // 2 players: the trained network
 const SEED = 700000;
 // a stream that has nothing to do with the one that shuffled the bag
 const mix = (a, b) => (Math.imul(a ^ 0x5bd1e995, 0x9E3779B1) ^ Math.imul(b + 77, 0x85EBCA6B)) >>> 0;
@@ -11,7 +12,7 @@ function play(n, i, few) {
   const seed = SEED + n * 10000 + (n === 2 ? i >> 1 : i), seat = i % n, st = E.newGame({ players: n, seed }), hard = E.rng(mix(seed, 1)), mine = E.rng(mix(seed, 2)), ms = [];
   while (!st.over) {
     if (st.turn !== seat) { E.applyMut(st, AI.choose(st, 'hard', hard)); continue; }
-    const t = performance.now(), a = X.action(st, R.think(X.table(st), (mine() * 2 ** 32) >>> 0, 0, few)); ms.push(performance.now() - t); E.applyMut(st, a);
+    const t = performance.now(), a = X.action(st, n === 2 && !few ? N.think(net, X.table(st), 0) : R.think(X.table(st), (mine() * 2 ** 32) >>> 0, 0, few)); ms.push(performance.now() - t); E.applyMut(st, a);
   }
   const top = Math.max(...st.scores), share = st.scores[seat] === top ? 1 / st.scores.filter((v) => v === top).length : 0, others = st.scores.filter((_, q) => q !== seat);
   return { n, i, few: few || 6, share, me: st.scores[seat], others: others.reduce((a, b) => a + b, 0) / others.length, ms: ms.reduce((a, b) => a + b, 0) / ms.length, max: Math.max(...ms) };
