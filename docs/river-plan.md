@@ -7,7 +7,9 @@ Goal, in Tim's words: `docs/trained-computer-plan.md`. Today both expansions hav
 |---|---|---|
 | Rules of The River in `tools/net/fast.js` | `node tests/net.test.js`, 29 checks | built: 24 whole site games with the River replayed, same legal moves, scores and Hard values |
 | River training, rounds 1-6 | 53331399841 (branch `net-river/one`) | **done**, all 127 jobs fine, 15.2 job-hours (12 expected). The net alone against Hard, 400 games a round: 99.3 to 99.8% from round 1 on. **Little growth:** against three rounds earlier 53.4% (48.8 to 58.0) in round 3 (that is against the base game's net), 57.6%, 47.9%, 52.5% (47.9 to 57.1) in round 6 |
-| River matches (counted) | branch `net-run/river` | started 2027-01-02; no dev, the form was fixed before the training |
+| River matches (counted) | 53350598984 (branch `net-run/river`) | **all three bars passed**, read once, 1.1 job-hours (16.3 of 20 in all; no dev, the form was fixed before the training). Against the look-ahead **98.6% of 600** (97.7 to 99.5); against Hard **200 of 200**; against the base game's net on The River **59.5% of 300** (54.9 to 64.1) |
+| River on the site | branch `expert-river` (from main ae7f0b5), not on main | the page's copy chooses the same move as this player on all 540 positions tried; its own checks and bar: `docs/expert-level.md` there |
+| Inns & Cathedrals | `docs/inns-plan.md` | may start: this was its condition. Nothing built yet |
 | Inns & Cathedrals | not started | after the River's result |
 | 3-5 players | not started | later |
 
