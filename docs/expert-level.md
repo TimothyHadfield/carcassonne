@@ -17,7 +17,7 @@ The same network trained on for 6 rounds with The River only (run 53331399841, 1
 
 **The counted matches** (run 53350598984, read once, bars committed before the training, `docs/river-plan.md` on branch `trained-computer`): **98.6% of 600 games (97.7 to 99.5)** against the look-ahead with the same rules, 200 of 200 against Hard, 59.5% of 300 (54.9 to 64.1) against the base game's network playing The River.
 
-**Bar for the page's own code, written before the run:** 300 games with The River against the site's Hard with the site's engine (`expert-bars/river`, seeds 770000+): lower 95% bound **above 90%**. Not run yet.
+**Bar for the page's own code, written before the run:** 300 games with The River against the site's Hard with the site's engine (`expert-bars/river`, seeds 770000+): lower 95% bound **above 90%**. **Passed** (run 53353580838, read once): 99.7% (99.0 to 100), 123 to 68 points on average, 135 ms a move (slowest 330).
 
 ## How it plays with 3-5 players
 It takes Hard's 16 best moves and plays the game on to its end over and over, every player on Hard, the tiles that are left in a new random order each time. The weaker half of the moves drops out and the rest get twice as many games, until one is left: 384 games a move.
@@ -63,6 +63,8 @@ The last row is no bar. It shows what the clock costs: **a device slow enough to
 
 Since pwa 35 (72 of the 144 tables have 2 players, where the network plays; run 53327269278, three slowed computers): longest 1,102 / 1,192 / 1,194 ms in Safari's engine, 1,008 / 1,014 / 1,208 ms in Chrome; on average 11.3 of its 12 moves looked at.
 
+Since pwa 36 (one of the two 2-player games in this test has The River; run 53353580505, three slowed computers, Safari's engine and Chrome on each): longest 1,204 ms.
+
 Why the clock was changed (pwa 34): with a clock of 1.5 s one slowed run had a move of 2,199 ms. Looked at from inside the worker (run 53300282914, old clock: worst 1,595), three things add up on such a device: it stands still for 100 to 800 ms at a time (the processor is taken away), a question can wait up to 500 ms before the worker starts on it, both mostly in the first few moves after loading, and the old clock was looked at only after up to 16 games. Stalls can't be prevented, so the clock is shorter, and late questions get less time. The 2,199 ms move itself was not caught again. At full speed nothing changed: 284 positions, same move and same number of games as the old code.
 
 **NOT measured:** a real iPhone.
@@ -71,4 +73,4 @@ Why the clock was changed (pwa 34): with a clock of 1.5 s one slowed run had a m
 - `js/engine.js` or the Hard part of `js/ai.js`: change `js/expert-search.js` too (`tests/expert.test.js` fails until they agree) and measure again.
 - The network's inputs, sizes or weights, or how it thinks: train or measure again; new weights need a new `CHECK` in `js/expert-net.js`, `?v=` in `NET` in `js/expert.js`, and a new `tests/expert-net.json`.
 - Any of the files: bump its `?v=` (in `index.html`, in `WORKER` in `js/expert.js`, in `js/expert-worker.js`) and pwa `data-version`.
-- Tests: `node tests/expert.test.js`, `node tools/expert-faults.js` (46 planted faults), `node tests/expert.ui.mjs`, `node tests/expert-time.mjs`. On GitHub: push to `expert-check/<name>`; only the time on three slowed computers: `expert-time/<name>`; the matches: `expert-bars/<name>`.
+- Tests: `node tests/expert.test.js`, `node tools/expert-faults.js` (53 planted faults), `node tests/expert.ui.mjs`, `node tests/expert-time.mjs`. On GitHub: push to `expert-check/<name>`; only the time on three slowed computers: `expert-time/<name>`; the matches: `expert-bars/<name>`.

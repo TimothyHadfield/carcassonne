@@ -50,7 +50,7 @@ const FAULTS = [
   [S, 'the river scores like a farm', 'if (G[q + 1] === RIVER) continue;\n      if (G[q + 1] === CITY)', 'if (G[q + 1] === CITY)'],
   [N, 'river tiles left are not seen', 'if (g[7]) {', 'if (false) {'],
   [K, 'one network for both games', "q.table.river ? 'river' : 'base'", "'base'"],
-  [P, 'the base game\'s network for The River', "river ? 'river' : 'base';", "'base';"],
+  [P, 'the base game\'s network for The River', "'look' : river ? 'river' : 'base';", "'look' : 'base';"],
   [P, 'Expert with The River and 3 players', ' && (!o.river || +players === 2)', ''],
   [K, 'lateness is not taken off', 'q.ms && q.ms - wait', 'q.ms'],
   [P, 'the network is fetched for everybody', 'players === 2;', 'players > 1;'],

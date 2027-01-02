@@ -1,6 +1,7 @@
 # Carcassonne — progress
 
 ## START HERE
+2027-01-02 (pwa 36, branch `expert-river`): **Expert also plays The River with 2 players**, with its own trained network (`js/expert-river.bin`, 0.13 MB, fetched only for such a game): beat the look-ahead 98.6% of 600 games, and the site's Hard 99.7% of 300 with the page's own code. With 3-5 players and an Expert the River stays off. The note in Settings now says "Expert plays the base rules, with 2 players also the River." Read `docs/expert-level.md`. NOT verified: a real iPhone.
 2027-01-02 (pwa 32): **new top level Expert** (look-ahead in a worker, base rules, 2-5 players, not online): 90.8% against Hard over 300 games. Read `docs/expert-level.md`. Plainest looks, Tim can redirect: a fifth choice in every computer seat; while an Expert sits, the rules it can't play are greyed with "Expert plays the base rules only." (and the other way round); rating 2025; beating Expert also gives "Beat Hard". NOT verified: on a real iPhone.
 2027-01-02 (pwa 35, branch `expert-net`): **with 2 players Expert is now a trained network** (0.13 MB, fetched on its first 2-player turn, then kept for offline): beat the previous Expert 98.1% of 600 games and Hard in 300 of 300. 3-5 players: the look-ahead as before. Its rating in `js/carcprofile.js` is still 2025, from the old 91%: Tim's call. Read `docs/expert-level.md`.
 2027-01-02 (pwa 34): the Expert's clock for slow devices holds with margin (worst 1.2 s on three slowed computers, was up to 2.2 s), same moves at full speed; why: `docs/expert-level.md` "Time".
