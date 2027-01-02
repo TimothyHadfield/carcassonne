@@ -17,11 +17,11 @@ Branch `trained-computer`, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt
 | Pilot tools + tests | `node tests/net.test.js` | built, 26 checks pass |
 | Rehearsal with tiny sizes | 53286781606, 53288269417 | all 11 training rounds and the final's step ran through on GitHub. **Hint, not evidence:** even the rehearsal's barely trained net (3,000 games, then next to nothing) won 80% of 48 games (69 to 92) against halving-16x6, on rehearsal seeds |
 | Auditor | 2027-01-02 | **GO WITH CHANGES**, all written in below |
-| Training (rounds 0-10) | 53291405633, playing since 2027-01-02 11:32 UTC | started once from branch `net-train/one`; each round's `report.json` is in the run's summary |
+| Training (rounds 0-10) | 53291405633, playing since 2027-01-02 11:32 UTC | started once from branch `net-train/one`; each round's `report.json` is in the run's summary. Round 0's health check: the net alone (one move deep, no look-ahead) won 96.5% of 400 games against Hard |
 | dev | not started | see Launch |
 | final | not started | see Launch |
 | growth (round 10 vs round 3) | not started | after the final |
-| Look-ahead on the site as level Expert | branch `expert-level`, worktree `wt/carcassonne-expert` | being built, its own branch and bars; not part of the pilot |
+| Look-ahead on the site as level Expert | branch `expert-level`, worktree `wt/carcassonne-expert` | ready, waiting for the lead; its own bars passed (`docs/expert-level.md` there); not part of the pilot |
 
 **The auditor's changes (2027-01-02):** bar raised to a lower bound above **55%** against `halving-16x6`; the final is 600 games; the untrained twin is 200 games, for information only; growth is checked (each round from 3 on against three rounds earlier, 400 games; afterwards round 10 against round 3, 300 games); 10 playing jobs at once. **Lead, 2027-01-02, until he says otherwise:** at most 8 jobs at once over ALL Carcassonne runs, so the next launches are set to 6 at once (the run already playing keeps its 10), and nothing else is launched next to a run that fills the limit. Seeds, the round-10 rule and the stops stay.
 
