@@ -6,7 +6,7 @@ Goal, in Tim's words: `docs/trained-computer-plan.md`. Today both expansions hav
 | Step | Run | Result |
 |---|---|---|
 | Rules of The River in `tools/net/fast.js` | `node tests/net.test.js`, 29 checks | built: 24 whole site games with the River replayed, same legal moves, scores and Hard values |
-| River training, rounds 1-6 | branch `net-river/one` | started 2027-01-02, after this plan was committed |
+| River training, rounds 1-6 | 53331399841 (branch `net-river/one`) | started 2027-01-02, after this plan was committed |
 | River matches (counted) | not started | see Launch |
 | Inns & Cathedrals | not started | after the River's result |
 | 3-5 players | not started | later |

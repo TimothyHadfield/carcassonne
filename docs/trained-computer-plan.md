@@ -23,7 +23,8 @@ Branch `trained-computer`, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt
 | growth (round 10 vs round 3) | 53327873416 | done, read once: 59.7% of 300 (54.5 to 64.9). Not flat by the rule, but the last three rounds added next to nothing, so no more base rounds: `docs/river-plan.md` |
 | probe (not counted) | 53327628258 | the final's games against Hard: 113 to 64 points on average. The net with 3-5 players: `docs/river-plan.md` |
 | **Next: The River** | `docs/river-plan.md` | its training started 2027-01-02 |
-| On the site | branch `expert-net` | the net plays Expert's 2-player games there; waiting for the auditor |
+| On the site | main ae7f0b5, pwa 35 | **live**: the net plays Expert's 2-player games (300 of 300 against Hard with the page's code, run 53330270086). Expert's rating stays 2025 |
+| An outsider as yardstick | 53332919101 | JCloisterZone 4.6.1's `LegacyAiPlayer`: we won **94.0% of 200 (90.8 to 97.2)**, bar above 80%. How: `docs/outsider.md` on branch `outsider-match` |
 | Look-ahead on the site as level Expert | main, pwa 34 | **live**: `halving-16x6` on the site; its own bars passed (`docs/expert-level.md` on main); not part of the pilot |
 
 **The auditor's changes (2027-01-02):** bar raised to a lower bound above **55%** against `halving-16x6`; the final is 600 games; the untrained twin is 200 games, for information only; growth is checked (each round from 3 on against three rounds earlier, 400 games; afterwards round 10 against round 3, 300 games); 10 playing jobs at once. **Lead, 2027-01-02, until he says otherwise:** at most 8 jobs at once over ALL Carcassonne runs, so the next launches are set to 6 at once (the run already playing keeps its 10), and nothing else is launched next to a run that fills the limit. Seeds, the round-10 rule and the stops stay.
