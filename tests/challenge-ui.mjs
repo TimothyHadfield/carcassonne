@@ -12,7 +12,8 @@ await check({
   move: async (p) => { for (let i = 0; i < 20 && !(await p.evaluate(() => CarcApp.state.game.moved)); i++) { await step(p); await p.waitForTimeout(200); } await p.waitForTimeout(1000); },
   resume: (p) => tab(p, 'play'),
   leave: async (p) => { await tab(p, 'settings'); await p.click('#btn-new'); },
-  lost: () => { const k = Object.keys(localStorage).find((x) => { try { return JSON.parse(localStorage[x]).game; } catch (e) { return 0; } }); const s = JSON.parse(localStorage[k]); s.game = null; localStorage[k] = JSON.stringify(s); },
+  // the page is still open here: without the last line a computer about to move saves the game again, and the save is not gone at all
+  lost: () => { const k = Object.keys(localStorage).find((x) => { try { return JSON.parse(localStorage[x]).game; } catch (e) { return 0; } }); const s = JSON.parse(localStorage[k]); s.game = null; localStorage[k] = JSON.stringify(s); Storage.prototype.setItem = () => {}; },
   finish: async (p) => { for (let i = 0; i < 2000; i++) { if (await step(p)) return; await p.waitForTimeout(40); } },
   finishMs: 4000, need: ['n', 'f', 'k', 'l', 'v', 'o', 'sc', 'os'], x: ['city', 'road', 'monks', 'farm', 'late', 'big', 'gave'],
   verify: (g, p) => p.evaluate((g) => { const s = CarcApp.state.game.st, sum = ['city', 'road', 'monks', 'farm'].reduce((a, k) => a + g.x[k], 0), t = s.moves; return sum === g.sc && g.sc === s.scores[0] && Math.abs(g.k - t / 2) <= 1 && g.x.late <= g.sc ? true : JSON.stringify([sum, g.sc, s.scores, g.k, t]); }, g),
