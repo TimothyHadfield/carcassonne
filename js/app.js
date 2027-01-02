@@ -1511,7 +1511,7 @@
   // Expert: 2027-01-02, 300 games each (docs/expert-level.md).
   const STRENGTH = `<table class="str">
       <tr><th>Match</th><th>Wins</th><th>Avg points</th></tr>
-      <tr><td>Expert vs Hard</td><td>91%</td><td>98 – 73</td></tr>
+      <tr><td>Expert vs Hard</td><td>100%</td><td>112 – 64</td></tr>
       <tr><td>Hard vs Medium</td><td>79%</td><td>113 – 96</td></tr>
       <tr><td>Hard vs Easy</td><td>97%</td><td>111 – 68</td></tr>
       <tr><td>Medium vs Easy</td><td>96%</td><td>114 – 80</td></tr>
@@ -1520,6 +1520,7 @@
       <tr><td>Medium vs 3 Easy</td><td>63%</td><td>65 – 50</td></tr>
     </table>
     <p class="muted" style="margin:8px 0 0">Going first: Hard vs Hard, the first player wins 56.9% (400 games). With 4 players a fair share is 25%.</p>
+    <p class="muted" style="margin:6px 0 0">With 2 players, Expert beats our previous Expert 98 in 100 (600 games).</p>
     <p class="muted" style="margin:6px 0 0">Traders &amp; Builders (200 games a pair): Hard beats Medium 73%, Medium beats Easy 93%. Hand of 2 tiles: 83% and 94%.</p>`;
 
   // ================================================================ sheet + help popup

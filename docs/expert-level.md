@@ -7,7 +7,7 @@ A small network (32,880 weights, 0.13 MB) says how good a position is. The Exper
 
 **The counted match** (run 53326053495, read once, bar fixed before: lower bound above 55%): it beats the Expert that was here before, the look-ahead, in **98.1% of 600 games (97.0 to 99.2)**, in about half the time a move.
 
-**Bar for the page's own code, written before the run:** 300 two-player games against the site's Hard with the site's engine (`expert-bars/two`): lower 95% bound **above 90%**. One run, read once.
+**Bar for the page's own code, written before the run:** 300 two-player games against the site's Hard with the site's engine (`expert-bars/two`): lower 95% bound **above 90%**. **Passed** (run 53330270086, read once): it won all 300, 112 to 64 points on average, 131 ms a move (slowest 336).
 
 - **The file** `js/expert-net.bin` is fetched on the Expert's first turn in a 2-player game and kept for offline from then on. It is NOT in the offline list: who never plays the Expert never loads it, and without internet before that first turn the page says "Expert could not load". A damaged or wrong file is an error too. The look-ahead never steps in.
 - **The same player as measured:** `tests/expert-net.json` holds 48 tables with the measured player's moves; on 332 positions of 8 whole games the page's copy chose the same move every time.
@@ -53,6 +53,8 @@ The last row is no bar. It shows what the clock costs: **a device slow enough to
 | Chrome | 181 ms | 302 ms | 373 |
 | Safari's engine, held to a quarter of one processor | 497 to 697 ms | **1,002 / 1,190 / 1,196 ms** | 309 to 346 |
 | Chrome, held to a quarter of one processor | 685 to 894 ms | **1,003 / 1,006 / 1,187 ms** | 300 to 348 |
+
+Since pwa 35 (72 of the 144 tables have 2 players, where the network plays; run 53327269278, three slowed computers): longest 1,102 / 1,192 / 1,194 ms in Safari's engine, 1,008 / 1,014 / 1,208 ms in Chrome; on average 11.3 of its 12 moves looked at.
 
 Why the clock was changed (pwa 34): with a clock of 1.5 s one slowed run had a move of 2,199 ms. Looked at from inside the worker (run 53300282914, old clock: worst 1,595), three things add up on such a device: it stands still for 100 to 800 ms at a time (the processor is taken away), a question can wait up to 500 ms before the worker starts on it, both mostly in the first few moves after loading, and the old clock was looked at only after up to 16 games. Stalls can't be prevented, so the clock is shorter, and late questions get less time. The 2,199 ms move itself was not caught again. At full speed nothing changed: 284 positions, same move and same number of games as the old code.
 
