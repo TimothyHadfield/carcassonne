@@ -7,7 +7,7 @@
 const fs = require('fs'), path = require('path'), { fork } = require('child_process');
 const X = require('./fast.js'), N = require('./net.js'), D = require('./data.js'), Tr = require('./train.js'), A = require('./arena.js');
 const PROCS = +process.env.PROCS || 4, small = process.env.PILOT === 'small';
-const SIZE = { h: [48, 24, 64], parts: 5, games: 5500, firstGames: 5500, steps: 12000, batch: 512, window: 3, heldOut: 60, check: 200, minutes: 30 };
+const SIZE = { h: [64, 32, 96], parts: 5, games: 5500, firstGames: 5500, steps: 12000, batch: 512, window: 3, heldOut: 60, check: 200, minutes: 20 };
 if (small) Object.assign(SIZE, { parts: 1, games: 12, firstGames: 150, steps: 60, heldOut: 10, check: 4 });
 const SEED = 10000000;   // practice seeds: 10,000,000 + round * 1,000,000; no match uses seeds above 1,000,000
 

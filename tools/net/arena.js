@@ -27,8 +27,10 @@ function game(players, seed, time, late) {
   return S.score.slice(0, S.n);
 }
 // One seed, two games: a's share of the two wins (0..1) and a's average margin.
-function pair(a, b, seed, time, late) {
-  const s = game([a, b], seed, time && [time, { ms: 0, n: 0, max: 0 }], late), t = game([b, a], seed, time && [{ ms: 0, n: 0, max: 0 }, time], late);
+// time, timeB: collect how long a and b think.
+function pair(a, b, seed, time, late, timeB) {
+  const tb = timeB || { ms: 0, n: 0, max: 0 };
+  const s = game([a, b], seed, time && [time, tb], late), t = game([b, a], seed, time && [tb, time], late);
   const w = (d) => (d > 0 ? 1 : d === 0 ? 0.5 : 0), d1 = s[0] - s[1], d2 = t[1] - t[0];
   return [(w(d1) + w(d2)) / 2, (d1 + d2) / 2];
 }

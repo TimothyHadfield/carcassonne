@@ -8,7 +8,7 @@
 const fs = require('fs'), X = require('./fast.js'), C = require('./encode.js'), N = require('./net.js'), S = require('./search.js');
 const { stream } = require('./arena.js');
 const HEAD = 10;   // a record: count, 7 table numbers, win share and final margin (as floats), then two numbers a feature
-const LAMBDA = 0.8, TEMP = 0.01, KEEP = 0.5;
+const LAMBDA = 0.8, TEMP = 0.01, KEEP = 0.3;
 const fbuf = new Float32Array(1), ibuf = new Int32Array(fbuf.buffer), bits = (v) => { fbuf[0] = v; return ibuf[0]; };
 const HM = new X.Moves(), a = new Int32Array(C.LIST), b = new Int32Array(C.LIST), g7 = new Int32Array(7);
 

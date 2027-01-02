@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+# a branch named net-train/small-... is a rehearsal with tiny sizes
+env:
+  PILOT: ${{ startsWith(github.ref_name, 'net-train/small') && 'small' || '' }}
+
 jobs:
   play:
     runs-on: ubuntu-latest

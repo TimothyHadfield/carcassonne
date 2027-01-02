@@ -1,6 +1,9 @@
 # The trained Carcassonne computer (docs/trained-computer-plan.md) on GitHub Actions. Plain Node, nothing to install.
 # What each step runs, with all sizes and seeds: tools/net/job.js.
-# Start a step: push a branch named net-run/<name> that holds .github/net-run.json, e.g. {"step": "screen"}.
+# Start a step: push a branch named net-run/<name> that holds .github/net-run.json:
+#   {"step": "screen"}, {"step": "screentwo"}                       plain look-ahead (both read 2027-01-02)
+#   {"step": "dev", "trainRun": "<run id>"}                         choosing how the net plays (not counted)
+#   {"step": "final", "trainRun": "<run id>", "player": "<name>"}   THE counted match, once
 name: net
 
 on:
@@ -9,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   plan:
@@ -17,6 +21,7 @@ jobs:
     outputs:
       step: ${{ steps.p.outputs.step }}
       parts: ${{ steps.p.outputs.parts }}
+      from: ${{ steps.p.outputs.from }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,6 +46,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: The trained net of the training run
+        if: needs.plan.outputs.from != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mkdir -p in/net-10 && gh run download "${{ needs.plan.outputs.from }}" -R "$GITHUB_REPOSITORY" -n net-10 -D in/net-10 && ls -l in/net-10
       - run: node tools/net/job.js run ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()
