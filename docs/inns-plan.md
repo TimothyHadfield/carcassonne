@@ -1,6 +1,15 @@
 # Plan: the trained computer with Inns & Cathedrals, 2 players (2027-01-02)
 
-**NOTHING IS BUILT, NOTHING IS STARTED.** Training may start only after the River's counted matches have passed (`docs/river-plan.md`). Goal, in Tim's words: `docs/trained-computer-plan.md`. Today this expansion has only Hard.
+**State:** the River's matches passed, so this may start. Made smaller by the lead on 2027-01-02: 3 rounds, limit 16 job-hours, a probe of the untrained net first.
+
+| Step | Run | Result |
+|---|---|---|
+| Rules and checks | local | being built |
+| Probe, not counted | | |
+| Training, rounds 1-3 | | |
+| Counted matches | | |
+
+ Goal, in Tim's words: `docs/trained-computer-plan.md`. Today this expansion has only Hard.
 
 ## What is new in the rules
 - 18 more tiles (89 are played without the River).
@@ -20,10 +29,12 @@
 **Before any training:** whole site games replayed in both engines with the same legal moves, scores and Hard values, with and without the River; every hidden-order check again with these tiles.
 
 ## Training
-Half of the games with the River, half without, so one net plays both. Sizes as for the River (110,000 games and 12,000 learning steps a round, 20 short jobs). **5 rounds**, not more: the River's net stopped growing after round 4.
+Half of the games with the River, half without, so one net plays both. Sizes as for the River (110,000 games and 12,000 learning steps a round, 20 short jobs). **3 rounds.** More only if round 3 beats round 1 with its lower 95% bound above 50%.
+
+**Before it, a probe** (about 1 job-hour, not counted): the net it starts from, untrained in these rules, as `net2-12x16` against Hard and against the look-ahead.
 
 ## Price (*reasoned* from the River's measured 2.5 job-hours a round)
-Times 89/83 for the tiles and about 1.5 for the moves to judge: 4 a round. **Training 20, matches 3, together 23; limit 28.** Training is 87% of it. With 10 jobs at once about 4 to 5 hours on the clock.
+Times 89/83 for the tiles and about 1.5 for the moves to judge: 4 a round. **Probe 1, training 12, matches 2, together 15; limit 16.** At most 15 jobs at once.
 
 ## Bars, to be committed again with seeds before the training
 Always the last round's net as `net2-12x16`, seeds 540000+, every bag twice with swapped seats, no bag order, one run, read once, without the River:
@@ -34,7 +45,7 @@ Always the last round's net as `net2-12x16`, seeds 540000+, every bag twice with
 For information: 200 games with the River on, against the look-ahead.
 
 ## Stops
-After round 3 clearly worse (upper bound under 50%) than round 0 or than Hard; any rule, legality or hidden-order check fails; 28 job-hours.
+After round 3 clearly worse (upper bound under 50%) than round 0 or than Hard; any rule, legality or hidden-order check fails; 16 job-hours.
 
 ## Afterwards
 Traders & Builders has far more new rules (goods, builder with a second turn, pig): its own plan. 3-5 players: `docs/river-plan.md`.
