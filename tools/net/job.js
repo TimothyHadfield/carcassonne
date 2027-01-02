@@ -31,7 +31,7 @@ function child(step, slot, slots) {
   for (const [k] of M) { rows[k] = []; time[k] = { ms: 0, n: 0, max: 0 }; other[k] = { ms: 0, n: 0, max: 0 }; }
   for (let i = slot; i < most; i += slots) for (const [k, a, b, n, late] of M) {
     if (i >= n || Date.now() - t0 > o.minutes * 60000) continue;
-    rows[k].push([i, ...A.pair(a, b, o.seed + i, time[k], late, other[k])]);
+    rows[k].push([i, ...A.pair(a, b, (cfg().small ? 50000000 : 0) + o.seed + i, time[k], late, other[k])]);
   }
   fs.mkdirSync('out', { recursive: true }); fs.writeFileSync(`out/${step}-${slot}.json`, JSON.stringify({ step, rows, time, other, wanted: M.map((m) => [m[0], m[3]]), minutes: (Date.now() - t0) / 60000 }));
 }

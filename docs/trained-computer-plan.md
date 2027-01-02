@@ -20,7 +20,7 @@ Branch `trained-computer`, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt
 | final | not started | see Launch |
 
 ## Answer
-Two things can make the computer stronger, and they add up: **looking ahead** and **a trained judge of positions**.
+Two things can make the computer stronger, and they may add up: **looking ahead** and **a trained judge of positions**.
 Looking ahead needs no training and is already far above Hard, so it is the computer to beat. The pilot asks one question:
 **does a small trained network make the look-ahead stronger at the same thinking time?**
 
@@ -59,7 +59,7 @@ Screen 2, new seeds 200000+, in a match **without any bag order** (each tile dra
 |---|---|---|---|---|---|
 | roll-8x48 vs Hard | 200 | **91.8%** | 88.0 to 95.5 | +32.6 | 400 (1,327) |
 | roll-8x48 vs look2-12 (a rival it does not imagine) | 280 (300) | 84.8% | 80.6 to 89.1 | +23.6 | 412 (1,189) |
-| **halving-16x6** vs roll-8x48 (as many games, spent better: 16 moves, the weaker half dropped three times over) | 274 (400) | 57.1% | 51.5 to 62.8 | +5.9 | 402 (1,038) |
+| **halving-16x6** vs roll-8x48 (as many games, spent better: 16 moves, the weaker half dropped again and again until one is left) | 274 (400) | 57.1% | 51.5 to 62.8 | +5.9 | 402 (1,038) |
 | roll-8x192 (four times the thinking) vs roll-8x48 | 200 | 72.5% | 66.4 to 78.6 | +17.5 | 1,595 (3,180) |
 
 The two short rows hit the time limit, which stops by the clock, not by the score. These computers were up to 2.8 times slower than the one in the speed run.
